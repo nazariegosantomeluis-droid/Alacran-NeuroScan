@@ -1,0 +1,40 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Dependencias del sistema (MediaPipe necesita EGL)
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2
+      - name: Instalar
+        run: uv venv --python 3.11 && uv pip install -e ".[video,ml,plots,dev]"
+      - name: Modelos MediaPipe (verifica SHA-256)
+        run: uv run python scripts/descargar_modelos.py
+      - name: Lint
+        run: uv run ruff check src tests scripts && uv run ruff format --check src tests scripts
+      - name: Tipos
+        run: uv run mypy
+      - name: Pruebas
+        run: uv run pytest -q
+
+  kotlin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Pruebas JVM y paridad con Python
+        run: ./gradlew test --no-daemon
