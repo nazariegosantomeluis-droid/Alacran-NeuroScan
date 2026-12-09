@@ -1,0 +1,95 @@
+import numpy as np
+import pytest
+
+from neuroscan_cv.data import sintetico, sintetico_calidad
+from neuroscan_cv.quality import augment, features, model, rules
+
+
+def _imagen(rng):
+    yy, xx = np.mgrid[0:240, 0:320]
+    base = 128 + 60 * np.sin(xx / 4.0) * np.cos(yy / 5.0)
+    img = np.stack([base, base, base], -1) + rng.normal(0, 3, (240, 320, 3))
+    return np.clip(img, 0, 255).astype(np.uint8)
+
+
+def test_caracteristicas_de_imagen_responden_a_degradaciones(rng):
+    img = _imagen(rng)
+    b0, _, n0 = features.caracteristicas_cuadro(img, None)
+    b1, _, _ = features.caracteristicas_cuadro(augment.oscurecer(img), None)
+    _, _, n2 = features.caracteristicas_cuadro(augment.desenfocar(img, 3), None)
+    _, _, n3 = features.caracteristicas_cuadro(augment.desenfoque_movimiento(img, 15), None)
+    assert b1 < 0.4 * b0
+    assert n2 < 0.2 * n0 and n3 < 0.5 * n0
+
+
+def test_aumentos_conservan_forma(rng):
+    img = _imagen(rng)
+    for nombre in augment.AUMENTOS:
+        out, motivo = augment.aplicar(nombre, img)
+        assert out.shape == img.shape and out.dtype == np.uint8 and motivo
+    t = augment.perder_cuadros(np.arange(100) / 30, 0.1)
+    assert len(t) == 90 and t[0] == 0 and np.all(np.diff(t) > 0)
+
+
+def test_resumen_y_reglas_captura_buena():
+    clip = sintetico.generar("fijacion", 0, 10, fps=30)
+    cara = sintetico.a_tabla_cara(clip)
+    f = features.resumen_captura(cara, 30.0, np.tile([120.0, 35.0, 80.0], (cara.n, 1)))
+    assert f["pct_rostro"] == 100.0 and f["razon_fps"] == pytest.approx(1.0, abs=0.01)
+    cal = rules.evaluar(f)
+    assert cal.valida and cal.motivos == []
+
+
+def test_reglas_dan_motivos_claros():
+    f = {"pct_rostro": 50.0, "brillo_ojos": 10.0, "nitidez_ojos": 2.0}
+    cal = rules.evaluar(f)
+    assert not cal.valida
+    assert "Rostro fuera de cuadro o no detectado" in cal.motivos
+    assert "Poca luz" in cal.motivos and "Imagen borrosa" in cal.motivos
+
+
+def test_sin_rostro_es_invalida():
+    cal = rules.evaluar({})
+    assert not cal.valida
+
+
+def test_platt_recupera_parametros(rng):
+    d = rng.normal(0, 2, 20000)
+    y = (rng.random(20000) < 1 / (1 + np.exp(-(1.5 * d - 0.5)))).astype(int)
+    a, b = model.ajustar_platt(d, y)
+    assert a == pytest.approx(1.5, abs=0.1) and b == pytest.approx(-0.5, abs=0.1)
+
+
+def test_umbral_rechaza_90_por_ciento_de_malas(rng):
+    p = np.concatenate([rng.uniform(0, 0.6, 100), rng.uniform(0.4, 1, 100)])
+    y = np.r_[np.zeros(100), np.ones(100)]
+    t, malas, buenas = model.elegir_umbral(p, y)
+    assert malas >= 0.9
+    assert np.mean(p[y == 0] < t) == pytest.approx(malas)
+    assert np.mean(p[y == 1] < t) == pytest.approx(buenas)
+
+
+def test_entrenar_guardar_y_cargar(tmp_path):
+    df = sintetico_calidad.generar(n_personas=20, semilla=1)
+    X = df[list(features.NOMBRES)].to_numpy(float)
+    m = model.entrenar(
+        X, df.valida.to_numpy(int), df.persona.to_numpy(), list(features.NOMBRES), datos="sintetico"
+    )
+    assert m.metricas_cv["auc_roc_oof"] > 0.8  # sobre datos SINTÉTICOS, solo prueba el código
+    ruta = tmp_path / "m.json"
+    m.guardar(ruta)
+    m2 = model.ModeloCalidad.cargar(ruta)
+    np.testing.assert_allclose(m2.probabilidad_valida(X), m.probabilidad_valida(X))
+    # una captura muy oscura debe dar "luz" entre los motivos
+    x = X[df.valida.to_numpy()][0].copy()
+    x[list(features.NOMBRES).index("pct_rostro")] = 20.0
+    assert "Rostro fuera de cuadro o no detectado" in m.motivos(x)
+
+
+def test_lightgbm_cv_corre():
+    pytest.importorskip("lightgbm")
+    df = sintetico_calidad.generar(n_personas=15, semilla=2)
+    auc = model.auc_lightgbm_cv(
+        df[list(features.NOMBRES)].to_numpy(float), df.valida.to_numpy(int), df.persona.to_numpy()
+    )
+    assert 0.5 < auc <= 1.0

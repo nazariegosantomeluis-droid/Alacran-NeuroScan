@@ -1,0 +1,120 @@
+"""Toque de dedos (pulgar-índice) con MediaPipe Hand Landmarker.
+
+Señal: distancia punta del pulgar (4) a punta del índice (8) dividida entre la
+distancia muñeca (0) a base del dedo medio (9), para que no dependa de la distancia a
+la cámara. Cada toque es un mínimo local de esa señal (``scipy.signal.find_peaks``
+sobre la señal invertida).
+
+Antecedente: Kasemsap et al. 2025, PLoS One 20(8):e0330373,
+doi:10.1371/journal.pone.0330373 — toque de dedos grabado con teléfono y analizado con
+MediaPipe Hands, con número de toques, amplitud y decremento de amplitud. Revisión:
+Amprimo et al. 2024, Artif Intell Med 154:102914, doi:10.1016/j.artmed.2024.102914.
+En Alacrán NeuroScan estas salidas NO son un puntaje clínico: se comparan contra la
+misma persona en otra captura.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.signal import find_peaks
+
+from neuroscan_cv.landmarks.tabla import TablaPuntos
+from neuroscan_cv.ocular.filters import interpolar_huecos, remuestrear
+
+
+@dataclass(frozen=True)
+class ResultadoToques:
+    n_toques: int
+    frecuencia_hz: float
+    intervalo_medio_s: float
+    cv_intervalo: float
+    amplitud_media: float
+    decremento_amplitud: float  # cambio relativo de la recta ajustada, del primer al último toque
+    t_toques: np.ndarray
+    amplitudes: np.ndarray
+
+
+def senal_apertura(manos: TablaPuntos, ranura: int = 0) -> np.ndarray:
+    p = manos.puntos[:, ranura, :, :2]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        d = np.linalg.norm(p[:, 4] - p[:, 8], axis=1)
+        escala = np.linalg.norm(p[:, 0] - p[:, 9], axis=1)
+        return d / escala
+
+
+def ranura_mas_activa(manos: TablaPuntos) -> int:
+    """La mano con más variación de apertura es la que está tocando."""
+    var = [
+        np.nanvar(senal_apertura(manos, r)) if manos.presente[:, r].any() else -1.0
+        for r in range(manos.puntos.shape[1])
+    ]
+    return int(np.nanargmax(var))
+
+
+def analizar_senal(
+    t_s: np.ndarray,
+    apertura: np.ndarray,
+    fs: float = 60.0,
+    frecuencia_max_hz: float = 8.0,
+    prominencia_rel: float = 0.3,
+) -> ResultadoToques:
+    """Detecta toques en una señal de apertura normalizada.
+
+    ``prominencia_rel``: prominencia mínima de cada mínimo, como fracción del rango
+    intercuartílico 5-95 % de la señal (propuesta, robusta a valores atípicos).
+    ``frecuencia_max_hz``: separación mínima entre toques (1/f).
+    """
+    a = interpolar_huecos(t_s, apertura, 0.1)
+    tg, ag = remuestrear(t_s, a, fs)
+    ok = np.isfinite(ag)
+    vacio = ResultadoToques(
+        0, 0.0, float("nan"), float("nan"), float("nan"), float("nan"), np.array([]), np.array([])
+    )
+    if ok.sum() < fs:  # menos de 1 s útil
+        return vacio
+    rango = np.nanpercentile(ag, 95) - np.nanpercentile(ag, 5)
+    if not np.isfinite(rango) or rango <= 0:
+        return vacio
+    relleno = np.where(ok, ag, np.nanmedian(ag))
+    minimos, _ = find_peaks(
+        -relleno, prominence=prominencia_rel * rango, distance=max(int(fs / frecuencia_max_hz), 1)
+    )
+    minimos = minimos[ok[minimos]]
+    if minimos.size == 0:
+        return vacio
+    t_toques = tg[minimos]
+    # amplitud de cada ciclo: máximo entre este toque y el siguiente menos el mínimo
+    amps = []
+    for i, m in enumerate(minimos):
+        fin = minimos[i + 1] if i + 1 < len(minimos) else len(ag)
+        tramo = ag[m:fin]
+        amps.append(np.nanmax(tramo) - ag[m] if np.isfinite(tramo).any() else np.nan)
+    amps_arr = np.asarray(amps, dtype=float)
+    intervalos = np.diff(t_toques)
+    dur = float(tg[ok][-1] - tg[ok][0])
+    decremento = float("nan")
+    va = np.isfinite(amps_arr)
+    if va.sum() >= 3:
+        pend, inter = np.polyfit(t_toques[va], amps_arr[va], 1)
+        a0 = inter + pend * t_toques[va][0]
+        a1 = inter + pend * t_toques[va][-1]
+        decremento = float((a1 - a0) / a0) if a0 > 0 else float("nan")
+    return ResultadoToques(
+        n_toques=len(minimos),
+        frecuencia_hz=float(len(minimos) / dur) if dur > 0 else float("nan"),
+        intervalo_medio_s=float(np.mean(intervalos)) if intervalos.size else float("nan"),
+        cv_intervalo=float(np.std(intervalos, ddof=1) / np.mean(intervalos))
+        if intervalos.size >= 2
+        else float("nan"),
+        amplitud_media=float(np.nanmean(amps_arr)),
+        decremento_amplitud=decremento,
+        t_toques=t_toques,
+        amplitudes=amps_arr,
+    )
+
+
+def analizar(manos: TablaPuntos, ranura: int | None = None, **kw) -> ResultadoToques:
+    r = ranura_mas_activa(manos) if ranura is None else ranura
+    return analizar_senal(manos.t_s, senal_apertura(manos, r), **kw)

@@ -1,8 +1,8 @@
 # Propuesta: cambien cada rol por el usuario de GitHub de esa persona (@usuario).
 # Así GitHub pide revisión al responsable de cada carpeta.
-/cv/                      @nazariegosantomeluis-droid ; @alexlprm65
-/android/cv-core/         @nazariegosantomeluis-droid ; @alexlprm65
-/estimulos/               @nazariegosantomeluis-droid ; @alexlprm65 @diseno-ux
+/cv/                      @nazariegosantomeluis-droid @alexlprm65
+/android/cv-core/         @nazariegosantomeluis-droid @alexlprm65
+/estimulos/               @nazariegosantomeluis-droid @alexlprm65 @diseno-ux
 /android/app/             @front-end
 /android/almacenamiento/  @back-end-datos
 /backend/                 @back-end-datos

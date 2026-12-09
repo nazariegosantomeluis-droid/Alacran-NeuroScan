@@ -1,0 +1,169 @@
+{
+  "esquema_version": "0.1.0",
+  "paquete_version": "0.1.0",
+  "captura_id": "g01_fijacion_60",
+  "duracion_s": 69.98333333333333,
+  "fps_medido": 60.00000000000341,
+  "calidad": {
+    "valida": true,
+    "probabilidad_valida": null,
+    "motivos": [],
+    "caracteristicas": {
+      "pct_rostro": 100.0,
+      "distancia_ojos_px": 156.0,
+      "giro_cabeza_abs_deg": 0.0,
+      "pct_ojos_abiertos": 100.0,
+      "razon_fps": 1.0,
+      "fraccion_perdidos": 0.0,
+      "temblor_camara": 0.0
+    },
+    "metodo": "reglas"
+  },
+  "metricas": [
+    {
+      "nombre": "tasa_intrusiones",
+      "modulo": "ocular",
+      "valor": 0.02857142857142857,
+      "unidad": "eventos/s",
+      "intervalo": {
+        "inferior": 0.0,
+        "superior": 0.07142857142857142,
+        "nivel": 0.95,
+        "metodo": "bootstrap_bloques"
+      },
+      "n_ventanas": 7,
+      "exploratoria": false,
+      "nota": null
+    },
+    {
+      "nombre": "amplitud_mediana_intrusiones",
+      "modulo": "ocular",
+      "valor": 1.57602454064239,
+      "unidad": "°",
+      "intervalo": {
+        "inferior": 1.1986613458672268,
+        "superior": 1.9533877354175533,
+        "nivel": 0.95,
+        "metodo": "bootstrap_bloques"
+      },
+      "n_ventanas": 7,
+      "exploratoria": false,
+      "nota": null
+    },
+    {
+      "nombre": "dispersion_direccional",
+      "modulo": "ocular",
+      "valor": null,
+      "unidad": "adimensional (0-1)",
+      "intervalo": null,
+      "n_ventanas": 7,
+      "exploratoria": false,
+      "nota": "Axial (ángulos duplicados): ida y vuelta en la misma línea cuenta como una sola dirección."
+    },
+    {
+      "nombre": "dispersion_direccional_vectorial",
+      "modulo": "ocular",
+      "valor": null,
+      "unidad": "adimensional (0-1)",
+      "intervalo": null,
+      "n_ventanas": 7,
+      "exploratoria": true,
+      "nota": "Versión de la guía técnica; da ~1 en square-wave jerks horizontales."
+    },
+    {
+      "nombre": "bcea_68",
+      "modulo": "ocular",
+      "valor": 0.6660485711752528,
+      "unidad": "°²",
+      "intervalo": {
+        "inferior": 0.6234474746511143,
+        "superior": 0.7007122373386281,
+        "nivel": 0.95,
+        "metodo": "bootstrap_bloques"
+      },
+      "n_ventanas": 7,
+      "exploratoria": false,
+      "nota": null
+    },
+    {
+      "nombre": "error_seguimiento_rmse",
+      "modulo": "ocular",
+      "valor": 0.4252959492518441,
+      "unidad": "°",
+      "intervalo": {
+        "inferior": 0.41860830306906177,
+        "superior": 0.43262867007406564,
+        "nivel": 0.95,
+        "metodo": "bootstrap_bloques"
+      },
+      "n_ventanas": 7,
+      "exploratoria": false,
+      "nota": null
+    },
+    {
+      "nombre": "ganancia_persecucion",
+      "modulo": "ocular",
+      "valor": 0.9904260198016853,
+      "unidad": "adimensional",
+      "intervalo": {
+        "inferior": 0.9882286385260959,
+        "superior": 0.9929853943085234,
+        "nivel": 0.95,
+        "metodo": "bootstrap_bloques"
+      },
+      "n_ventanas": 7,
+      "exploratoria": false,
+      "nota": null
+    },
+    {
+      "nombre": "tasa_square_wave_jerks",
+      "modulo": "ocular",
+      "valor": 0.0,
+      "unidad": "eventos/min",
+      "intervalo": {
+        "inferior": 0.0,
+        "superior": 0.0,
+        "nivel": 0.95,
+        "metodo": "bootstrap_bloques"
+      },
+      "n_ventanas": 7,
+      "exploratoria": false,
+      "nota": "Definición de Nguyen et al. 2026 (1-8 °, 20-600 ms, ±45 °, similitud ≤ 0.25)."
+    },
+    {
+      "nombre": "oscilaciones_sacadicas",
+      "modulo": "ocular",
+      "valor": 0.0,
+      "unidad": "eventos/min",
+      "intervalo": {
+        "inferior": 0.0,
+        "superior": 0.0,
+        "nivel": 0.95,
+        "metodo": "bootstrap_bloques"
+      },
+      "n_ventanas": 7,
+      "exploratoria": true,
+      "nota": "Rachas de ≥3 sacadas espalda con espalda con cambio de sentido (tipo flutter/opsoclono)."
+    },
+    {
+      "nombre": "fases_rapidas_nistagmo",
+      "modulo": "ocular",
+      "valor": 0.0,
+      "unidad": "eventos/min",
+      "intervalo": {
+        "inferior": 0.0,
+        "superior": 0.0,
+        "nivel": 0.95,
+        "metodo": "bootstrap_bloques"
+      },
+      "n_ventanas": 7,
+      "exploratoria": true,
+      "nota": "Sacadas precedidas por deriva lenta en sentido opuesto, en fijación."
+    }
+  ],
+  "modelos": {
+    "cara": "sintetico"
+  },
+  "datos_sinteticos": true,
+  "aviso": "Seguimiento longitudinal dentro del mismo paciente. No diagnostica ni clasifica la gravedad."
+}

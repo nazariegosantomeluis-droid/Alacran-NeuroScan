@@ -1,0 +1,56 @@
+# Paso a Android
+
+El motor de referencia está en Python (`cv/`). La app Android reimplementa en Kotlin solo
+lo que corre en el teléfono después de MediaPipe, y una prueba de paridad obliga a que dé
+los mismos números que Python.
+
+## Qué hay hoy (`android/cv-core`)
+
+Módulo Kotlin/JVM puro (sin dependencias de Android), para poder probarlo en cualquier PC:
+
+| Archivo            | Equivale en Python                     |
+|--------------------|----------------------------------------|
+| `Numerico.kt`      | medianas, percentiles, utilidades      |
+| `SavitzkyGolay.kt` | `ocular/filters.py` (modo `interp` por tramos válidos) |
+| `Sacadas.kt`       | `ocular/saccades.py` (Engbert–Kliegl, intrusiones, SWJ) |
+| `Metricas.kt`      | `ocular/metrics.py` (tasa, dispersión axial, BCEA) |
+| `ModeloCalidad.kt` | `quality/model.py` (logística + Platt, lee el JSON exportado) |
+| `Comparar.kt`      | `stats/compare.py` (cambio vs CMD95)   |
+
+Pruebas: `BasicoTest` (casos a mano) y `ParidadTest` (5 clips de referencia exportados desde
+Python en `src/test/resources/paridad/`). La paridad exige los mismos índices de sacadas y
+métricas iguales con tolerancia relativa de 1e-7 o menor.
+
+```bash
+cd android
+./gradlew test          # necesita JDK 21; Gradle 8.14.3 se descarga solo
+```
+
+Para regenerar los archivos de paridad después de cambiar Python:
+
+```bash
+cd cv
+python scripts/exportar_paridad_kotlin.py
+```
+
+## Qué falta (propuesta de orden)
+
+1. **App Android** (módulo `app`): CameraX a 60 cuadros/s cuando el equipo lo permita,
+   MediaPipe Tasks para Android (`com.google.mediapipe:tasks-vision`) en modo VIDEO con los
+   mismos `.task` y hashes de `cv/models/VERSIONS.md`.
+2. Conectar `cv-core` a la salida de MediaPipe: mismos índices de puntos que
+   `neuroscan_cv.landmarks`.
+3. Prueba instrumentada: correr un video de referencia en el teléfono y comparar contra
+   el resultado de Python del mismo video (tolerancia a definir, porque MediaPipe en GPU
+   puede diferir un poco del de escritorio).
+4. Medir tiempo y batería en 2–3 teléfonos de gama baja reales.
+5. Todo offline: ningún permiso de red en el manifiesto.
+
+## Reglas para no romper la paridad
+
+- Cualquier cambio de umbral o fórmula se hace primero en Python, se vuelven a generar los
+  golden y la paridad, y luego se copia a Kotlin.
+- Los parámetros viven en JSON exportado (`savgol.json`, `calidad_SINTETICO.json`); el
+  código Kotlin no debe tener números mágicos propios.
+- El modelo de calidad incluido es **SINTÉTICO**: hay que reemplazarlo por uno entrenado con
+  capturas reales antes de cualquier piloto.
