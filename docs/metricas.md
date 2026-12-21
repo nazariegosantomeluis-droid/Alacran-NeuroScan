@@ -173,6 +173,8 @@ Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía):
 | cuadros perdidos | ≤ 5 % | Se perdieron cuadros | `DROPPED_FRAMES` |
 | temblor de cámara | ≤ 0.02 | La cámara se movió | `CAMERA_MOTION` |
 
+**Regla: capturas no válidas no producen métricas.** Si `calidad.valida` es falso, `procesar()` no calcula nada y `metricas` va vacío (ni oculares, ni orofaciales, ni motoras); el esquema `Resultado` rechaza una captura no válida que traiga métricas. Así la app nunca muestra un número calculado con una mala captura, y `comparar()` solo ve números de capturas buenas. Para explorar capturas malas en investigación se usan `senal_ocular()` y `evaluate.py`, que no pasan por este filtro.
+
 `Calidad.codigos` lleva un código estable por motivo, en el mismo orden que `motivos`: la app traduce los códigos (por ejemplo al inglés) y `motivos` queda como texto de respaldo en español. Otros códigos: `FACE_NOT_EVALUATED` (no se pudo evaluar el rostro) y `LOW_QUALITY` (el modelo rechazó sin una causa dominante). Los códigos de métricas motoras sin valor (`HAND_LOST`, `POSE_LOST`) van en `Metrica.motivo_sin_valor`.
 
 Modelo aprendido: regresión logística estandarizada, validación cruzada por persona

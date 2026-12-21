@@ -54,3 +54,14 @@ python scripts/exportar_paridad_kotlin.py
   código Kotlin no debe tener números mágicos propios.
 - El modelo de calidad incluido es **SINTÉTICO**: hay que reemplazarlo por uno entrenado con
   capturas reales antes de cualquier piloto.
+
+## Cambios de la rama `ia/parche-*` que hay que portar a Kotlin
+
+Python es la referencia; estos cambios de comportamiento todavía **no** están en `cv-core`:
+
+- `Calidad.codigos` (uno por motivo, mismo orden) y las reglas de `quality/rules.py` con su código.
+- Detector de picos propio (`motor/picos.py`): mismas reglas que `find_peaks` (meseta al punto medio,
+  separación por altura, prominencia). Es lo que usa el conteo de toques.
+- Actividad: puntos con visibilidad ≥ 0.5, suavizado Savitzky-Golay (ventana 0.2 s) y mínimo de 3 puntos.
+- Toques: solo el bloque `toques` y estados `ok` / `sin_toques` / `mano_perdida`.
+- `procesar()` no calcula métricas si la captura no es válida.

@@ -85,6 +85,12 @@ class Resultado(BaseModel):
         "No diagnostica ni clasifica la gravedad."
     )
 
+    @model_validator(mode="after")
+    def _invalida_sin_metricas(self) -> Resultado:
+        if not self.calidad.valida and self.metricas:
+            raise ValueError("Una captura no válida no puede traer métricas.")
+        return self
+
     def metrica(self, nombre: str) -> Metrica:
         for m in self.metricas:
             if m.nombre == nombre:

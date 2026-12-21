@@ -536,11 +536,14 @@ def procesar(
     fps_medido = float(1.0 / np.median(np.diff(cara.t_s)))
     calidad = evaluar_calidad(cara, fps_esperado or round(fps_medido), por_cuadro, modelo_calidad)
     metricas_: list[Metrica] = []
-    if cara.presente[:, 0].sum() >= 10:
-        s = senal_ocular(cara, estimulo, cfg)
-        metricas_ += metricas_oculares(s, cfg)
-        metricas_ += metricas_orofaciales(cara)
-    metricas_ += metricas_motoras(manos, cuerpo, cfg, estimulo)
+    # Una captura que no pasó el control de calidad no produce métricas: la app nunca estima
+    # con una mala captura. El motivo viaja en ``calidad.motivos`` y ``calidad.codigos``.
+    if calidad.valida:
+        if cara.presente[:, 0].sum() >= 10:
+            s = senal_ocular(cara, estimulo, cfg)
+            metricas_ += metricas_oculares(s, cfg)
+            metricas_ += metricas_orofaciales(cara)
+        metricas_ += metricas_motoras(manos, cuerpo, cfg, estimulo)
     modelos = {"cara": cara.version_modelo}
     if manos is not None:
         modelos["manos"] = manos.version_modelo

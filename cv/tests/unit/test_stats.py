@@ -59,7 +59,12 @@ def _res(valida, valor, unidad="eventos/s"):
         duracion_s=90,
         fps_medido=30,
         calidad=Calidad(valida=valida),
-        metricas=[Metrica(nombre="tasa_intrusiones", modulo="ocular", valor=valor, unidad=unidad)],
+        # una captura no válida no trae métricas (regla del esquema)
+        metricas=(
+            [Metrica(nombre="tasa_intrusiones", modulo="ocular", valor=valor, unidad=unidad)]
+            if valida
+            else []
+        ),
     )
 
 
