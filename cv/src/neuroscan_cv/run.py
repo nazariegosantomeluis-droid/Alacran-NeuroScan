@@ -41,9 +41,12 @@ def _tabla(
     rc = cache.ruta_cache(dir_cache, hash_video, modelo, ver)
     extra = rc.with_suffix(".calidad.npy")
     if rc.exists() and (recolectar is None or extra.exists()):
-        if recolectar is not None:
-            recolectar.extend(np.load(extra).tolist())
-        return cache.cargar(rc), True
+        tabla_cache = cache.cargar(rc)
+        # Una caché de cuerpo anterior a la visibilidad no sirve: se vuelve a extraer.
+        if modelo != "cuerpo" or tabla_cache.visibilidad is not None:
+            if recolectar is not None:
+                recolectar.extend(np.load(extra).tolist())
+            return tabla_cache, True
     filas: list = []
 
     def cb(rgb: np.ndarray, pts: np.ndarray | None) -> None:

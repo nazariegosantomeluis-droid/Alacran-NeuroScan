@@ -32,6 +32,9 @@ class TablaPuntos:
         nombres_blendshapes: nombres en el orden de MediaPipe (``jawOpen``...).
         matriz: (N, 4, 4) matriz de transformación facial (solo cara) o None.
         version_modelo: hash o versión del archivo .task usado.
+        visibilidad: (N, S, K) en [0, 1] o None. Solo el modelo de cuerpo la entrega: es la
+            probabilidad de que el punto esté dentro del cuadro y no tapado. NaN donde no
+            hubo detección. Las cachés anteriores a esta versión la traen en None.
     """
 
     modelo: str
@@ -44,6 +47,7 @@ class TablaPuntos:
     nombres_blendshapes: list[str] = field(default_factory=list)
     matriz: np.ndarray | None = None
     version_modelo: str = "desconocida"
+    visibilidad: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         n = self.t_s.shape[0]
@@ -55,6 +59,11 @@ class TablaPuntos:
             raise ValueError("blendshapes debe tener N filas")
         if self.matriz is not None and self.matriz.shape != (n, 4, 4):
             raise ValueError("matriz debe ser (N,4,4)")
+        if self.visibilidad is not None and self.visibilidad.shape != self.puntos.shape[:3]:
+            raise ValueError(
+                f"visibilidad debe ser (N,S,K)={self.puntos.shape[:3]}; "
+                f"llegó {self.visibilidad.shape}"
+            )
 
     @property
     def n(self) -> int:
@@ -63,6 +72,18 @@ class TablaPuntos:
     def punto(self, k: int, ranura: int = 0) -> np.ndarray:
         """(N, 3) coordenadas del punto k en la ranura indicada."""
         return self.puntos[:, ranura, k, :]
+
+    def puntos_visibles(self, umbral: float = 0.5) -> np.ndarray:
+        """(N, S, K) bool: el punto se detectó, es finito y, si hay visibilidad, ≥ ``umbral``.
+
+        Sin visibilidad (cara, manos, cachés viejas) solo cuenta que haya detección: el
+        llamador decide si eso le alcanza.
+        """
+        ok = self.presente[:, :, None] & np.isfinite(self.puntos[..., :2]).all(axis=3)
+        if self.visibilidad is not None:
+            with np.errstate(invalid="ignore"):
+                ok = ok & (self.visibilidad >= umbral)
+        return ok
 
     def blend(self, nombre: str) -> np.ndarray:
         if self.blendshapes is None:
@@ -82,6 +103,10 @@ class TablaPuntos:
             for ki in range(k):
                 for ci, eje in enumerate("xyz"):
                     cols[f"p{si}_{ki}_{eje}"] = self.puntos[:, si, ki, ci]
+        if self.visibilidad is not None:
+            for si in range(s):
+                for ki in range(k):
+                    cols[f"v{si}_{ki}"] = self.visibilidad[:, si, ki]
         if self.blendshapes is not None:
             for j, nombre in enumerate(self.nombres_blendshapes):
                 cols[f"bs_{nombre}"] = self.blendshapes[:, j]
@@ -98,6 +123,7 @@ class TablaPuntos:
                 "ranuras": str(s),
                 "puntos": str(k),
                 "version_modelo": self.version_modelo,
+                "visibilidad": "1" if self.visibilidad is not None else "0",
             }
         )
         return df
@@ -113,6 +139,12 @@ class TablaPuntos:
             for ki in range(k):
                 for ci, eje in enumerate("xyz"):
                     puntos[:, si, ki, ci] = df[f"p{si}_{ki}_{eje}"].to_numpy(dtype=float)
+        visibilidad = None
+        if meta.get("visibilidad") == "1" and "v0_0" in df.columns:
+            visibilidad = np.empty((n, s, k))
+            for si in range(s):
+                for ki in range(k):
+                    visibilidad[:, si, ki] = df[f"v{si}_{ki}"].to_numpy(dtype=float)
         nombres = [c[3:] for c in df.columns if c.startswith("bs_")]
         blend = df[[f"bs_{x}" for x in nombres]].to_numpy(dtype=float) if nombres else None
         matriz = None
@@ -131,4 +163,5 @@ class TablaPuntos:
             nombres_blendshapes=nombres,
             matriz=matriz,
             version_modelo=meta.get("version_modelo", "desconocida"),
+            visibilidad=visibilidad,
         )

@@ -102,6 +102,7 @@ def extraer(
     pres: list[np.ndarray] = []
     blends: list[np.ndarray] = []
     mats: list[np.ndarray] = []
+    visib: list[np.ndarray] = []
     nombres: list[str] = []
     ancho = alto = 0
     ultimo_ms = -1
@@ -140,9 +141,16 @@ def extraer(
                     p[i] = h
                     pr[i] = True
             else:
+                v = np.full((s, k), np.nan)
                 if r.pose_landmarks:
                     p[0] = np.array([[q.x, q.y, q.z] for q in r.pose_landmarks[0]]) * escala
                     pr[0] = True
+                    # visibilidad: probabilidad de que el punto esté dentro del cuadro y no tapado
+                    v[0] = [
+                        np.nan if q.visibility is None else q.visibility
+                        for q in r.pose_landmarks[0]
+                    ]
+                visib.append(v)
             if por_cuadro is not None:
                 por_cuadro(c.rgb, p[0] if pr[0] else None)
             tiempos.append(c.t_s)
@@ -166,4 +174,5 @@ def extraer(
         nombres_blendshapes=nombres,
         matriz=np.stack(mats) if modelo == "cara" else None,
         version_modelo=version_modelo(ruta),
+        visibilidad=np.stack(visib) if modelo == "cuerpo" else None,
     )
