@@ -2,8 +2,8 @@
 
 Señal: distancia punta del pulgar (4) a punta del índice (8) dividida entre la
 distancia muñeca (0) a base del dedo medio (9), para que no dependa de la distancia a
-la cámara. Cada toque es un mínimo local de esa señal (``scipy.signal.find_peaks``
-sobre la señal invertida).
+la cámara. Cada toque es un mínimo local de esa señal (``motor.picos.minimos``, equivalente a
+``scipy.signal.find_peaks`` sobre la señal invertida, pero portable a Kotlin).
 
 Antecedente: Kasemsap et al. 2025, PLoS One 20(8):e0330373,
 doi:10.1371/journal.pone.0330373 — toque de dedos grabado con teléfono y analizado con
@@ -18,9 +18,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.signal import find_peaks
 
 from neuroscan_cv.landmarks.tabla import TablaPuntos
+from neuroscan_cv.motor.picos import minimos as _minimos
 from neuroscan_cv.ocular.filters import interpolar_huecos, remuestrear
 
 
@@ -78,8 +78,10 @@ def analizar_senal(
     if not np.isfinite(rango) or rango <= 0:
         return vacio
     relleno = np.where(ok, ag, np.nanmedian(ag))
-    minimos, _ = find_peaks(
-        -relleno, prominence=prominencia_rel * rango, distance=max(int(fs / frecuencia_max_hz), 1)
+    minimos = _minimos(
+        relleno,
+        prominencia_min=prominencia_rel * rango,
+        distancia=max(int(fs / frecuencia_max_hz), 1),
     )
     minimos = minimos[ok[minimos]]
     if minimos.size == 0:
