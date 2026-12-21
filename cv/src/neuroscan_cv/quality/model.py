@@ -41,6 +41,20 @@ MENSAJES = {
 }
 
 
+CODIGOS = {
+    "brillo_ojos": "LOW_LIGHT",  # si el valor está sobre la media se informa HIGH_LIGHT
+    "contraste_ojos": "LOW_CONTRAST",
+    "nitidez_ojos": "BLUR",
+    "pct_rostro": "FACE_LOST",
+    "distancia_ojos_px": "FACE_FAR",
+    "giro_cabeza_abs_deg": "HEAD_TURNED",
+    "pct_ojos_abiertos": "EYES_CLOSED",
+    "razon_fps": "LOW_FPS",
+    "fraccion_perdidos": "DROPPED_FRAMES",
+    "temblor_camara": "CAMERA_MOTION",
+}
+
+
 def _sigmoide(z: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-z))
 
@@ -112,16 +126,26 @@ class ModeloCalidad:
     def probabilidad_valida(self, X: np.ndarray) -> np.ndarray:
         return _sigmoide(self.platt_a * self.decision(X) + self.platt_b)
 
-    def motivos(self, x: np.ndarray, max_motivos: int = 2) -> list[str]:
+    def motivos_y_codigos(self, x: np.ndarray, max_motivos: int = 2) -> list[tuple[str, str]]:
+        """Pares (mensaje, código) de las variables que más empujan hacia "no válida"."""
+        x = np.asarray(x, dtype=float)
         contrib = self._z(np.atleast_2d(x))[0] * self.coef
         orden = np.argsort(contrib)
-        out = []
+        out: list[tuple[str, str]] = []
         for i in orden[:max_motivos]:
             if contrib[i] < 0:
-                msg = MENSAJES.get(self.variables[i], self.variables[i])
-                if msg not in out:
-                    out.append(msg)
+                var = self.variables[i]
+                msg = MENSAJES.get(var, var)
+                if any(m == msg for m, _ in out):
+                    continue
+                codigo = CODIGOS.get(var, var.upper())
+                if var == "brillo_ojos" and np.isfinite(x[i]) and x[i] > self.media[i]:
+                    codigo = "HIGH_LIGHT"
+                out.append((msg, codigo))
         return out
+
+    def motivos(self, x: np.ndarray, max_motivos: int = 2) -> list[str]:
+        return [m for m, _ in self.motivos_y_codigos(x, max_motivos)]
 
     # --- persistencia -------------------------------------------------------
     def a_dict(self) -> dict:

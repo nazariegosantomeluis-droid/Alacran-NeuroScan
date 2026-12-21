@@ -93,3 +93,28 @@ def test_lightgbm_cv_corre():
         df[list(features.NOMBRES)].to_numpy(float), df.valida.to_numpy(int), df.persona.to_numpy()
     )
     assert 0.5 < auc <= 1.0
+
+
+def test_reglas_dan_codigos_alineados_con_los_motivos():
+    cal = rules.evaluar({"pct_rostro": 50.0, "brillo_ojos": 10.0, "nitidez_ojos": 2.0})
+    assert cal.codigos == ["FACE_LOST", "LOW_LIGHT", "BLUR"]
+    assert len(cal.codigos) == len(cal.motivos)
+    assert rules.evaluar({"pct_rostro": 100.0, "brillo_ojos": 250.0}).codigos == ["HIGH_LIGHT"]
+    assert rules.evaluar({}).codigos == ["FACE_NOT_EVALUATED"]
+
+
+def test_cada_regla_tiene_codigo_unico_por_mensaje():
+    por_mensaje = {}
+    for r in rules.REGLAS:
+        assert r.codigo, f"La regla '{r.mensaje}' no tiene código"
+        assert por_mensaje.setdefault(r.mensaje, r.codigo) == r.codigo
+    assert len({r.codigo for r in rules.REGLAS}) == len(rules.REGLAS)
+
+
+def test_calidad_rechaza_codigos_desalineados():
+    from neuroscan_cv.schema import Calidad
+
+    with pytest.raises(ValueError, match="codigos"):
+        Calidad(valida=False, motivos=["a", "b"], codigos=["X"])
+    # sin códigos (JSON viejo) sigue siendo válido
+    assert Calidad(valida=False, motivos=["a"]).codigos == []

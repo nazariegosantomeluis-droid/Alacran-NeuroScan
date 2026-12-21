@@ -111,12 +111,36 @@ Pruebas: `test_dispersion_ocho_direcciones_cerca_de_1`, `test_ida_y_vuelta_axial
 
 ## 6. Motor
 
+Cambios de la versión 0.2 (rama `ia/parche-2-motor`): visibilidad de puntos, suavizado antes
+de derivar, bloque `toques` del estímulo y estados explícitos. Los valores de umbral son
+**propuestas** a calibrar con voluntarios.
+
 | Métrica | Definición | Prueba |
 |---|---|---|
-| `toques_numero`, `toques_frecuencia`, `toques_cv_intervalo` | Señal = distancia pulgar (4)-índice (8) / muñeca (0)-base del medio (9). Toque = mínimo local (`find_peaks` sobre la señal invertida) con prominencia ≥ 0.3 × rango 5-95 % y separación ≥ 1/8 s. Se usa la mano con más variación. | `test_cuenta_toques_y_frecuencia` |
+| `toques_numero`, `toques_frecuencia`, `toques_intervalo_medio`, `toques_cv_intervalo` | Señal = distancia pulgar (4)-índice (8) / muñeca (0)-base del medio (9). Toque = mínimo local (`motor/picos.py`, equivalente a `find_peaks`) con prominencia ≥ 0.3 × rango 5-95 % y separación ≥ 1/8 s. Se usa la mano con más variación. | `test_cuenta_toques_y_frecuencia` |
 | `toques_decremento_amplitud` | Recta por mínimos cuadrados de la amplitud de cada ciclo; cambio relativo del primer al último toque. | `test_decremento_de_amplitud` (−50 %) |
-| `indice_actividad` | Mediana en el tiempo de la mediana entre nariz, codos, muñecas, rodillas y tobillos de la velocidad / ancho de hombros (11-12). | `test_actividad` |
-| `porcentaje_en_movimiento` | % de cuadros con velocidad > 0.5 anchos de hombro/s (umbral propuesto). | `test_actividad` |
+| `indice_actividad` | Mediana en el tiempo de la mediana, entre los puntos **visibles**, de la velocidad / ancho de hombros (11-12). Puntos: nariz, codos, muñecas, rodillas, tobillos. | `test_actividad_*` |
+| `porcentaje_en_movimiento` | % de cuadros con velocidad > 0.5 anchos de hombro/s (umbral propuesto). | `test_actividad_*` |
+
+**Toques: bloque y estados.** Si el estímulo trae un bloque `toques`, solo se analiza ese
+bloque (el tramo contiguo más largo). Sin estímulo, o con estímulo sin ese bloque, se
+analiza toda la captura y la nota de la métrica lo avisa. Estados:
+
+| Estado | Significa | Valor de `toques_numero` |
+|---|---|---|
+| `ok` | Se detectaron toques | el conteo |
+| `sin_toques` | La mano se vio bien y no hubo toques | `0` (resultado real) |
+| `mano_perdida` | Mano detectada en < 70 % de los cuadros del bloque, o < 1 s útil | `null`, con `motivo_sin_valor = "HAND_LOST"` |
+
+**Actividad: filtros.** (1) Solo cuentan los puntos con `visibilidad ≥ 0.5` (MediaPipe
+devuelve siempre los 33 puntos, aunque no se vean). (2) Cada coordenada se suaviza con
+Savitzky-Golay (orden 2, ventana 0.2 s) por tramos visibles antes de derivar. Medido con
+datos SINTÉTICOS: una persona quieta con 1 px de temblor del detector daba 51 % "en
+movimiento" sin suavizar y 0 % suavizada; el movimiento real se conserva. (3) Un cuadro
+cuenta solo con al menos 3 puntos con velocidad; si faltan los hombros o menos del 70 %
+de los cuadros son válidos, `estado = "pose_perdida"` y las dos métricas son `null` con
+`motivo_sin_valor = "POSE_LOST"`. Qué puntos usar con el encuadre real del soporte queda
+como decisión abierta: [`decisiones/0002-pose-puntos-visibles.md`](decisiones/0002-pose-puntos-visibles.md).
 
 ## 7. Orofacial (exploratorio)
 
@@ -136,18 +160,20 @@ ojos abiertos; fps real/esperado; fracción de cuadros perdidos; temblor de cám
 
 Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía):
 
-| Característica | Umbral | Mensaje |
-|---|---|---|
-| % rostro | ≥ 90 | Rostro fuera de cuadro o no detectado |
-| brillo ojos (0-255) | 40-235 | Poca luz / Demasiada luz o contraluz |
-| contraste ojos | ≥ 8 | Poco contraste en los ojos |
-| nitidez ojos | ≥ 15 | Imagen borrosa |
-| distancia entre ojos | ≥ 60 px | Rostro muy lejos de la cámara |
-| giro de cabeza | ≤ 20° | Cabeza girada |
-| % ojos abiertos | ≥ 80 | Ojos cerrados demasiado tiempo |
-| fps real/esperado | ≥ 0.8 | La cámara grabó menos cuadros de los esperados |
-| cuadros perdidos | ≤ 5 % | Se perdieron cuadros |
-| temblor de cámara | ≤ 0.02 | La cámara se movió |
+| Característica | Umbral | Mensaje | Código |
+|---|---|---|---|
+| % rostro | ≥ 90 | Rostro fuera de cuadro o no detectado | `FACE_LOST` |
+| brillo ojos (0-255) | 40-235 | Poca luz / Demasiada luz o contraluz | `LOW_LIGHT` / `HIGH_LIGHT` |
+| contraste ojos | ≥ 8 | Poco contraste en los ojos | `LOW_CONTRAST` |
+| nitidez ojos | ≥ 15 | Imagen borrosa | `BLUR` |
+| distancia entre ojos | ≥ 60 px | Rostro muy lejos de la cámara | `FACE_FAR` |
+| giro de cabeza | ≤ 20° | Cabeza girada | `HEAD_TURNED` |
+| % ojos abiertos | ≥ 80 | Ojos cerrados demasiado tiempo | `EYES_CLOSED` |
+| fps real/esperado | ≥ 0.8 | La cámara grabó menos cuadros de los esperados | `LOW_FPS` |
+| cuadros perdidos | ≤ 5 % | Se perdieron cuadros | `DROPPED_FRAMES` |
+| temblor de cámara | ≤ 0.02 | La cámara se movió | `CAMERA_MOTION` |
+
+`Calidad.codigos` lleva un código estable por motivo, en el mismo orden que `motivos`: la app traduce los códigos (por ejemplo al inglés) y `motivos` queda como texto de respaldo en español. Otros códigos: `FACE_NOT_EVALUATED` (no se pudo evaluar el rostro) y `LOW_QUALITY` (el modelo rechazó sin una causa dominante). Los códigos de métricas motoras sin valor (`HAND_LOST`, `POSE_LOST`) van en `Metrica.motivo_sin_valor`.
 
 Modelo aprendido: regresión logística estandarizada, validación cruzada por persona
 (`GroupKFold`), calibración de Platt sobre predicciones fuera de pliegue, umbral = el

@@ -1,10 +1,12 @@
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from neuroscan_cv.data import sintetico
-from neuroscan_cv.pipeline import Config, procesar
+from neuroscan_cv.landmarks.tabla import TablaPuntos
+from neuroscan_cv.pipeline import Config, metricas_motoras, procesar
 from neuroscan_cv.schema import Resultado
 from neuroscan_cv.stats.compare import comparar
 
@@ -78,3 +80,103 @@ def test_compensacion_de_cabeza_en_pipeline():
     sin = _correr("fijacion", 4, mov_cabeza_deg=0.0).metrica("bcea_68").valor
     con = _correr("fijacion", 4, mov_cabeza_deg=8.0).metrica("bcea_68").valor
     assert con == pytest.approx(sin, rel=0.25)
+
+
+# ---------------------------------------------------------------------------
+# Métricas motoras en el pipeline
+# ---------------------------------------------------------------------------
+def _manos_con_apertura(ap, fs=30.0):
+    n = len(ap)
+    p = np.full((n, 2, 21, 3), np.nan)
+    p[:, 0] = 0.0
+    p[:, 0, 0, :2] = [100, 300]
+    p[:, 0, 9, :2] = [100, 200]
+    p[:, 0, 4, :2] = [100, 100]
+    p[:, 0, 8, 0] = 100 + 100 * ap
+    p[:, 0, 8, 1] = 100
+    pres = np.zeros((n, 2), bool)
+    pres[:, 0] = np.isfinite(ap)
+    return TablaPuntos("manos", np.arange(n) / fs, p, pres, 640, 480)
+
+
+def _estimulo(*tramos):
+    """tramos: (t_inicio_s, bloque)."""
+    return pd.DataFrame(
+        {
+            "t_s": [t for t, _ in tramos],
+            "x_deg": 0.0,
+            "y_deg": 0.0,
+            "bloque": [b for _, b in tramos],
+        }
+    )
+
+
+def _metrica(ms, nombre):
+    return next(m for m in ms if m.nombre == nombre)
+
+
+def test_toques_solo_cuentan_en_el_bloque_toques_del_estimulo():
+    fs = 30.0
+    t = np.arange(int(30 * fs)) / fs
+    ap = 0.5 + 0.5 * np.cos(2 * np.pi * 2.0 * t)  # golpea todo el tiempo, también en fijación
+    manos = _manos_con_apertura(ap, fs)
+    est = _estimulo((0, "fijacion"), (10, "toques"), (20, "fijacion"))
+    ms = metricas_motoras(manos, None, CFG, est)
+    n = _metrica(ms, "toques_numero")
+    assert n.valor is not None and 18 <= n.valor <= 21  # 10 s a 2 toques/s, no 30 s
+    assert _metrica(ms, "toques_frecuencia").valor == pytest.approx(2.0, abs=0.2)
+    assert _metrica(ms, "toques_intervalo_medio").valor == pytest.approx(0.5, abs=0.03)
+    assert n.motivo_sin_valor is None and n.nota is None
+
+
+def test_estimulo_sin_bloque_toques_analiza_todo_y_avisa():
+    fs = 30.0
+    t = np.arange(int(10 * fs)) / fs
+    manos = _manos_con_apertura(0.5 + 0.5 * np.cos(2 * np.pi * 2.0 * t), fs)
+    ms = metricas_motoras(manos, None, CFG, _estimulo((0, "fijacion")))
+    n = _metrica(ms, "toques_numero")
+    assert n.valor is not None and n.valor > 15
+    assert n.nota is not None and "toques" in n.nota
+
+
+def test_mano_perdida_da_valor_nulo_y_codigo_no_cero_toques():
+    fs = 30.0
+    t = np.arange(int(10 * fs)) / fs
+    ap = 0.5 + 0.5 * np.cos(2 * np.pi * 2.0 * t)
+    ap[: int(0.7 * len(t))] = np.nan
+    ms = metricas_motoras(_manos_con_apertura(ap, fs), None, CFG)
+    for m in ms:
+        assert m.valor is None and m.motivo_sin_valor == "HAND_LOST"
+    assert "no se puede saber" in (_metrica(ms, "toques_numero").nota or "")
+    # una mano que se ve bien pero no toca SÍ es un 0 real
+    ms0 = metricas_motoras(_manos_con_apertura(np.full(300, 0.4)), None, CFG)
+    n0 = _metrica(ms0, "toques_numero")
+    assert n0.valor == 0.0 and n0.motivo_sin_valor is None
+
+
+def test_pose_perdida_da_valor_nulo_y_codigo():
+    n = 300
+    cuerpo = TablaPuntos(
+        "cuerpo",
+        np.arange(n) / 30.0,
+        np.full((n, 1, 33, 3), np.nan),
+        np.zeros((n, 1), bool),
+        640,
+        480,
+    )
+    ms = metricas_motoras(None, cuerpo, CFG)
+    assert {m.nombre for m in ms} == {"indice_actividad", "porcentaje_en_movimiento"}
+    assert all(m.valor is None and m.motivo_sin_valor == "POSE_LOST" for m in ms)
+
+
+def test_resultado_con_motora_perdida_sigue_validando_y_serializa():
+    clip, est = sintetico.protocolo_guiado("swj", amplitud_deg=4)
+    manos = _manos_con_apertura(np.full(300, np.nan))
+    r = procesar(
+        "t", sintetico.a_tabla_cara(clip), est, manos=manos, cfg=CFG, datos_sinteticos=True
+    )
+    d = json.loads(r.model_dump_json())
+    assert Resultado.model_validate(d) == r
+    m = next(x for x in d["metricas"] if x["nombre"] == "toques_numero")
+    assert m["valor"] is None and m["motivo_sin_valor"] == "HAND_LOST"
+    assert d["calidad"]["codigos"] == []  # captura válida: sin motivos ni códigos

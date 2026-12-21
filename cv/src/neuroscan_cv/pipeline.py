@@ -375,49 +375,89 @@ def metricas_oculares(s: SenalOcular, cfg: Config) -> list[Metrica]:
 
 
 def metricas_motoras(
-    manos: TablaPuntos | None, cuerpo: TablaPuntos | None, cfg: Config
+    manos: TablaPuntos | None,
+    cuerpo: TablaPuntos | None,
+    cfg: Config,
+    estimulo: pd.DataFrame | None = None,
 ) -> list[Metrica]:
+    """Métricas motoras. Si la señal no alcanza, ``valor`` es None con ``motivo_sin_valor``.
+
+    Toques: con estímulo que trae el bloque ``toques`` solo se analiza ese bloque; con
+    estímulo sin ese bloque o sin estímulo se analiza toda la captura (y se avisa en la nota).
+    """
     out: list[Metrica] = []
-    if manos is not None and manos.presente.any():
-        r = tapping.analizar(manos)
+    if manos is not None:
+        mascara = None
+        aviso: str | None = None
+        if estimulo is not None:
+            _, _, bloque = preparar_estimulo(estimulo, manos.t_s)
+            m = np.asarray(bloque == "toques", dtype=bool)
+            if m.any():
+                mascara = m
+            else:
+                aviso = "El estímulo no tiene bloque 'toques': se analizó toda la captura."
+        r = tapping.analizar(manos, mascara=mascara)
+        perdida = r.estado == "mano_perdida"
+        nota_mano = (
+            f"Mano detectada en {r.pct_con_mano:.0f} % de los cuadros del bloque "
+            f"(mínimo {tapping.PCT_MANO_MIN:.0f} %): no se puede saber cuántos toques hubo."
+            if perdida
+            else aviso
+        )
+
+        def mt(nombre: str, valor: float | None, unidad: str, nota: str | None = None) -> Metrica:
+            return Metrica(
+                nombre=nombre,
+                modulo="motor",
+                valor=None if perdida else valor,
+                unidad=unidad,
+                nota=nota_mano
+                if (perdida or nota is None)
+                else f"{nota} {nota_mano or ''}".strip(),
+                motivo_sin_valor="HAND_LOST" if perdida else None,
+            )
+
         out += [
-            Metrica(
-                nombre="toques_numero", modulo="motor", valor=float(r.n_toques), unidad="toques"
-            ),
-            Metrica(
-                nombre="toques_frecuencia", modulo="motor", valor=_f(r.frecuencia_hz), unidad="Hz"
-            ),
-            Metrica(
-                nombre="toques_cv_intervalo",
-                modulo="motor",
-                valor=_f(r.cv_intervalo),
-                unidad="adimensional",
-            ),
-            Metrica(
-                nombre="toques_decremento_amplitud",
-                modulo="motor",
-                valor=_f(r.decremento_amplitud),
-                unidad="fracción",
-                nota="Cambio relativo de la recta de amplitud, primer a último toque.",
+            mt("toques_numero", float(r.n_toques), "toques"),
+            mt("toques_frecuencia", _f(r.frecuencia_hz), "Hz"),
+            mt("toques_intervalo_medio", _f(r.intervalo_medio_s), "s"),
+            mt("toques_cv_intervalo", _f(r.cv_intervalo), "adimensional"),
+            mt(
+                "toques_decremento_amplitud",
+                _f(r.decremento_amplitud),
+                "fracción",
+                "Cambio relativo de la recta de amplitud, primer a último toque.",
             ),
         ]
-    if cuerpo is not None and cuerpo.presente.any():
+    if cuerpo is not None:
         a = activity.analizar(cuerpo)
-        out += [
-            Metrica(
-                nombre="indice_actividad",
-                modulo="motor",
-                valor=_f(a.indice_actividad),
-                unidad="anchos de hombro/s",
-            ),
-            Metrica(
-                nombre="porcentaje_en_movimiento",
-                modulo="motor",
-                valor=_f(a.porcentaje_en_movimiento),
-                unidad="%",
-            ),
-        ]
+        perdida = a.estado == "pose_perdida"
+        nota_pose = (
+            f"Cuerpo visible en {_pct(a.pct_cuadros_validos)} de los cuadros "
+            f"(mínimo {activity.PCT_CUADROS_VALIDOS_MIN:.0f} %, con al menos "
+            f"{activity.MIN_PUNTOS} puntos): no se calculó la actividad."
+            if perdida
+            else None
+        )
+        for nombre, valor, unidad in (
+            ("indice_actividad", a.indice_actividad, "anchos de hombro/s"),
+            ("porcentaje_en_movimiento", a.porcentaje_en_movimiento, "%"),
+        ):
+            out.append(
+                Metrica(
+                    nombre=nombre,
+                    modulo="motor",
+                    valor=None if perdida else _f(valor),
+                    unidad=unidad,
+                    nota=nota_pose,
+                    motivo_sin_valor="POSE_LOST" if perdida else None,
+                )
+            )
     return out
+
+
+def _pct(x: float) -> str:
+    return f"{x:.0f} %" if np.isfinite(x) else "0 %"
 
 
 def metricas_orofaciales(cara: TablaPuntos) -> list[Metrica]:
@@ -467,11 +507,14 @@ def evaluar_calidad(
     x = np.array([feats.get(v, np.nan) for v in modelo.variables], dtype=float)
     p = float(modelo.probabilidad_valida(x[None, :])[0])
     valida = p >= modelo.umbral
-    motivos = [] if valida else (modelo.motivos(x) or ["Calidad insuficiente"])
+    pares = (
+        [] if valida else (modelo.motivos_y_codigos(x) or [("Calidad insuficiente", "LOW_QUALITY")])
+    )
     return Calidad(
         valida=valida,
         probabilidad_valida=p,
-        motivos=motivos,
+        motivos=[m for m, _ in pares],
+        codigos=[c for _, c in pares],
         caracteristicas=base.caracteristicas,
         metodo="modelo",
     )
@@ -497,7 +540,7 @@ def procesar(
         s = senal_ocular(cara, estimulo, cfg)
         metricas_ += metricas_oculares(s, cfg)
         metricas_ += metricas_orofaciales(cara)
-    metricas_ += metricas_motoras(manos, cuerpo, cfg)
+    metricas_ += metricas_motoras(manos, cuerpo, cfg, estimulo)
     modelos = {"cara": cara.version_modelo}
     if manos is not None:
         modelos["manos"] = manos.version_modelo
