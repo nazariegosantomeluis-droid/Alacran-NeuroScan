@@ -96,7 +96,9 @@ def main() -> None:
         json.dumps({"x": lista(x), "casos": casos}), encoding="utf-8"
     )
 
-    modelo = ModeloCalidad.cargar(RAIZ / "cv" / "models" / "calidad_SINTETICO.json")
+    ruta_modelo = RAIZ / "cv" / "models" / "calidad_SINTETICO.json"
+    shutil.copyfile(ruta_modelo, DESTINO.parent / ruta_modelo.name)
+    modelo = ModeloCalidad.cargar(ruta_modelo)
     df = sintetico_calidad.generar(n_personas=5, semilla=9)
     X = df[list(NOMBRES)].to_numpy(float).copy()
     X[0, 2] = np.nan  # faltante: Kotlin debe usar la media igual que Python

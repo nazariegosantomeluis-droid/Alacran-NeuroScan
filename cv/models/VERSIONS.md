@@ -7,7 +7,7 @@
 | `pose_landmarker_full.task` | MediaPipe Tasks, `pose_landmarker_full/float16/1` | 1 | `5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1` |
 | `savgol.json` | `python -m neuroscan_cv.export savgol` | 0.1.0 | se regenera con el comando |
 | `calidad_SINTETICO.json` | `python -m neuroscan_cv.export calidad-sintetico` | 0.1.0 | **entrenado con datos SINTÉTICOS: solo para probar el puerto a Kotlin** |
-| `calidad_reglas.json` | editado a mano; lo lee `quality/rules.py` | 0.1.0 | umbrales **propuestos, sin calibrar**; `test_quality.py` fija sus valores |
+| `calidad_reglas.json` | editado a mano; lo lee `quality/rules.py` | 0.2.0 | umbrales **propuestos, sin calibrar**; `test_quality.py` fija sus valores |
 
 Descargados el 2026-12-09 de `https://storage.googleapis.com/mediapipe-models/`.
 Probados con `mediapipe` 1.3.0 (Python). Antes de distribuir la app, revisar la licencia en la ficha (model card) de cada modelo de MediaPipe.

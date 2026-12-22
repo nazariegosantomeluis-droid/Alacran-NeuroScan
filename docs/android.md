@@ -70,4 +70,5 @@ Python es la referencia; estos cambios de comportamiento todavía **no** están 
 - Toques: solo el bloque `toques` y estados `ok` / `sin_toques` / `mano_perdida`.
 - `procesar()` no calcula métricas si la captura no es válida.
 - Brillo, contraste y nitidez de la zona de ojos (`quality/features.py`): luma BT.601 (en Android, el plano Y)
-  y laplaciano de 4 vecinos con el píxel de la orilla repetido, sin SciPy.
+  y laplaciano de 4 vecinos con el píxel de la orilla repetido, sin SciPy. La nitidez se mide tras llevar
+  el recorte a 64 px de ancho por promedio de área (`reducir_a_ancho`).

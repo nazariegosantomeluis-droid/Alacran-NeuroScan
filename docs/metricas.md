@@ -158,6 +158,23 @@ zona de los ojos; % de cuadros con rostro; distancia entre ojos (px); giro de ca
 ojos abiertos; fps real/esperado; fracción de cuadros perdidos; temblor de cámara
 (movimiento de puntos rígidos / distancia entre ojos, por cuadro).
 
+**Nitidez (cambio de definición, diciembre de 2026).** El recorte de los ojos se lleva a 64 px de
+ancho por promedio de área, conservando la proporción, y sobre él se calcula la varianza del
+laplaciano de 4 vecinos. Antes se usaba el recorte original, y la misma cara daba valores muy
+distintos según su distancia a la cámara. Medido con 12 pares de ojos **SINTÉTICOS** y una foto
+pública de ejemplo de MediaPipe (60-320 px entre ojos, tres niveles de ruido, luz normal):
+
+| | Recorte original | A 64 px |
+|---|---|---|
+| Máximo/mínimo entre distancias, sintético / foto | 4.3 / 3.4 | 2.0 / 1.6 |
+| Nitidez mínima de una imagen nítida | 245 | 657 |
+| Nitidez máxima con desenfoque ≥ 2 % de la distancia entre ojos | 415 | 225 |
+
+El umbral pasa de 15 a 250; el anterior no detectaba desenfoque con ruido de sensor medio. **No está
+validado con capturas reales.** Límites: con la mitad de luz una imagen nítida puede bajar de 250
+(la foto llegó a 165) y un desenfoque de 1 % o menos puede pasar. Los valores de nitidez anteriores
+y nuevos no son comparables; la caché por cuadro usa otro nombre para no mezclarlos.
+
 Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los valores viven en
 `cv/models/calidad_reglas.json`, compartido por Python y Kotlin:
 
@@ -166,7 +183,7 @@ Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los 
 | % rostro | ≥ 90 | Rostro fuera de cuadro o no detectado | `FACE_LOST` |
 | brillo ojos (0-255) | 40-235 | Poca luz / Demasiada luz o contraluz | `LOW_LIGHT` / `HIGH_LIGHT` |
 | contraste ojos | ≥ 8 | Poco contraste en los ojos | `LOW_CONTRAST` |
-| nitidez ojos | ≥ 15 | Imagen borrosa | `BLUR` |
+| nitidez ojos (recorte a 64 px de ancho) | ≥ 250 (provisional) | Imagen borrosa | `BLUR` |
 | distancia entre ojos | ≥ 60 px | Rostro muy lejos de la cámara | `FACE_FAR` |
 | giro de cabeza | ≤ 20° | Cabeza girada | `HEAD_TURNED` |
 | % ojos abiertos | ≥ 80 | Ojos cerrados demasiado tiempo | `EYES_CLOSED` |

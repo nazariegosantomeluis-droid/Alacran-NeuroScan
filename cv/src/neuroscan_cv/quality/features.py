@@ -3,6 +3,8 @@
 Por cuadro (zona de los ojos): brillo medio, contraste (desviación estándar) y nitidez
 como varianza del laplaciano (Pech-Pacheco et al. 2000, "Diatom autofocusing in
 brightfield microscopy: a comparative study", ICPR; medida estándar de desenfoque).
+La nitidez se mide con el recorte reducido a ``ANCHO_NITIDEZ_PX``: así depende mucho
+menos de la distancia a la cámara y del ruido del sensor.
 Por captura: porcentaje de cuadros con rostro, tamaño del rostro, giro de cabeza,
 ojos abiertos, fps real contra esperado, cuadros perdidos y temblor de cámara.
 """
@@ -38,6 +40,11 @@ NOMBRES = (
 )
 
 
+# Ancho (px) al que se lleva la zona de los ojos antes del laplaciano. Con la distancia
+# mínima aceptada entre ojos (60 px) el recorte mide ~78 px, así que siempre se reduce.
+ANCHO_NITIDEZ_PX = 64
+
+
 def gris(rgb: np.ndarray) -> np.ndarray:
     """Luma BT.601 en 0-255.
 
@@ -57,6 +64,22 @@ def laplaciano(g: np.ndarray) -> np.ndarray:
     """
     b = np.pad(np.asarray(g, dtype=float), 1, mode="symmetric")
     return b[:-2, 1:-1] + b[2:, 1:-1] + b[1:-1, :-2] + b[1:-1, 2:] - 4.0 * b[1:-1, 1:-1]
+
+
+def _pesos_area(n: int, m: int) -> np.ndarray:
+    """Matriz (m, n): qué fracción de cada píxel de origen cae en cada píxel de destino."""
+    bordes = np.arange(m + 1) * (n / m)
+    i = np.arange(n)
+    w = np.minimum(bordes[1:, None], i + 1.0) - np.maximum(bordes[:-1, None], i)
+    w = np.clip(w, 0.0, None)
+    return w / w.sum(axis=1, keepdims=True)
+
+
+def reducir_a_ancho(g: np.ndarray, ancho: int = ANCHO_NITIDEZ_PX) -> np.ndarray:
+    """Cambia el tamaño por promedio de área, conservando la proporción (alto mínimo 3)."""
+    h, w = g.shape
+    alto = max(int(np.floor(h * ancho / w + 0.5)), 3)
+    return _pesos_area(h, alto) @ g @ _pesos_area(w, ancho).T
 
 
 def roi_ojos(puntos_cuadro: np.ndarray | None, ancho: int, alto: int, margen: float = 0.6):
@@ -95,7 +118,7 @@ def caracteristicas_cuadro(
     g = gris(rgb[y0:y1, x0:x1])
     if g.size < 9:
         return float("nan"), float("nan"), float("nan")
-    return float(g.mean()), float(g.std()), float(laplaciano(g).var())
+    return float(g.mean()), float(g.std()), float(laplaciano(reducir_a_ancho(g)).var())
 
 
 def resumen_captura(

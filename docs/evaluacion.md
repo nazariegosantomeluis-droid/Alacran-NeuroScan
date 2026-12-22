@@ -69,12 +69,17 @@ sintéticas).
 
 | Modelo     | AUC fuera de pliegue | Sensibilidad a malas | Rechazo de buenas |
 |------------|---------------------:|---------------------:|------------------:|
-| Logística + Platt | 0.950         | 0.901                | 0.110             |
+| Logística + Platt | 0.957         | 0.901                | 0.119             |
 | LightGBM   | 0.847                | —                    | —                 |
 
-Umbral elegido: 0.711 (primer umbral que rechaza ≥ 90 % de capturas malas). Se eligió la
-logística. **La meta de rechazar ≤ 10 % de capturas buenas no se cumple (11 %)**: hay que
+Umbral elegido: 0.720 (primer umbral que rechaza ≥ 90 % de capturas malas). Se eligió la
+logística. **La meta de rechazar ≤ 10 % de capturas buenas no se cumple (12 %)**: hay que
 reentrenar con capturas reales etiquetadas antes de fijar el umbral.
+
+Reentrenado en diciembre de 2026 por el cambio de definición de la nitidez (ver `metricas.md`,
+sección 8). Con la escala anterior, una imagen con nitidez realista compensaba cualquier otro
+defecto. **Límite que queda:** al ser una suma lineal, una nitidez muy alta (~3300) todavía puede
+compensar defectos moderados, como poca luz o rostro lejano; las reglas no tienen ese problema.
 
 ## Lo que falta para una evaluación real
 

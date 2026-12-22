@@ -4,6 +4,10 @@ NO son datos reales: las distribuciones son supuestas (capturas buenas alrededor
 valores típicos; cada captura mala degrada 1 o 2 características). Sirven para probar
 que el código de entrenamiento, calibración, umbral y exportación funciona de punta a
 punta. Las cifras que salgan de aquí no son desempeño del modelo.
+
+La nitidez supuesta sigue la escala medida al simular ojos y una foto pública con la
+definición a 64 px de ancho: nítidas ~660-3300, borrosas (sigma ≥ 2 % de la distancia
+entre ojos) ~35-225.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from neuroscan_cv.quality.features import NOMBRES
 BUENA: dict[str, tuple[float, float]] = {
     "brillo_ojos": (120, 25),
     "contraste_ojos": (35, 8),
-    "nitidez_ojos": (80, 25),
+    "nitidez_ojos": (1500, 400),
     "pct_rostro": (98.5, 1.0),
     "distancia_ojos_px": (160, 30),
     "giro_cabeza_abs_deg": (5, 3),
@@ -28,9 +32,9 @@ BUENA: dict[str, tuple[float, float]] = {
     "temblor_camara": (0.004, 0.002),
 }
 DEGRADACIONES: dict[str, dict[str, tuple[float, float]]] = {
-    "oscuro": {"brillo_ojos": (25, 8), "contraste_ojos": (8, 3), "nitidez_ojos": (20, 8)},
+    "oscuro": {"brillo_ojos": (25, 8), "contraste_ojos": (8, 3), "nitidez_ojos": (80, 30)},
     "contraluz": {"brillo_ojos": (35, 10), "contraste_ojos": (10, 4)},
-    "borroso": {"nitidez_ojos": (8, 4)},
+    "borroso": {"nitidez_ojos": (130, 50)},
     "fuera_de_cuadro": {"pct_rostro": (60, 15)},
     "lejos": {"distancia_ojos_px": (45, 8)},
     "cabeza_girada": {"giro_cabeza_abs_deg": (30, 6)},

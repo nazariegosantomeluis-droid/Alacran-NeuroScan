@@ -190,7 +190,7 @@ def test_captura_invalida_no_devuelve_ninguna_metrica():
     cara = sintetico.a_tabla_cara(clip)
     t = np.arange(300) / 30.0
     manos = _manos_con_apertura(0.5 + 0.5 * np.cos(2 * np.pi * 2.0 * t))
-    oscuro = np.tile([10.0, 35.0, 80.0], (cara.n, 1))  # brillo de ojos 10: poca luz
+    oscuro = np.tile([10.0, 35.0, 1500.0], (cara.n, 1))  # brillo de ojos 10: poca luz
     r = procesar("t", cara, est, manos=manos, por_cuadro=oscuro, cfg=CFG)
     assert not r.calidad.valida
     assert r.calidad.codigos == ["LOW_LIGHT"] and r.calidad.motivos == ["Poca luz"]
@@ -202,7 +202,7 @@ def test_captura_invalida_no_devuelve_ninguna_metrica():
 def test_la_misma_captura_con_buena_luz_si_tiene_metricas():
     clip, est = sintetico.protocolo_guiado("swj", amplitud_deg=4)
     cara = sintetico.a_tabla_cara(clip)
-    claro = np.tile([120.0, 35.0, 80.0], (cara.n, 1))
+    claro = np.tile([120.0, 35.0, 1500.0], (cara.n, 1))
     r = procesar("t", cara, est, por_cuadro=claro, cfg=CFG)
     assert r.calidad.valida and r.calidad.codigos == []
     assert len(r.metricas) > 0

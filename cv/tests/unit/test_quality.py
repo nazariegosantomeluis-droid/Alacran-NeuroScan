@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from scipy.ndimage import laplace
+from scipy.ndimage import gaussian_filter, laplace
 
 from neuroscan_cv.data import sintetico, sintetico_calidad
 from neuroscan_cv.quality import augment, features, model, rules
@@ -23,7 +23,9 @@ def test_caracteristicas_de_imagen_responden_a_degradaciones(rng):
     _, _, n2 = features.caracteristicas_cuadro(augment.desenfocar(img, 3), None)
     _, _, n3 = features.caracteristicas_cuadro(augment.desenfoque_movimiento(img, 15), None)
     assert b1 < 0.4 * b0
-    assert n2 < 0.2 * n0 and n3 < 0.5 * n0
+    # La imagen es una onda suave, sin bordes: a 64 px el desenfoque la baja a ~40 %. La separación
+    # estricta se prueba con ojos en test_nitidez_depende_poco_de_la_distancia_y_separa_lo_borroso.
+    assert n2 < 0.5 * n0 and n3 < 0.5 * n0
 
 
 def test_aumentos_conservan_forma(rng):
@@ -38,7 +40,7 @@ def test_aumentos_conservan_forma(rng):
 def test_resumen_y_reglas_captura_buena():
     clip = sintetico.generar("fijacion", 0, 10, fps=30)
     cara = sintetico.a_tabla_cara(clip)
-    f = features.resumen_captura(cara, 30.0, np.tile([120.0, 35.0, 80.0], (cara.n, 1)))
+    f = features.resumen_captura(cara, 30.0, np.tile([120.0, 35.0, 1500.0], (cara.n, 1)))
     assert f["pct_rostro"] == 100.0 and f["razon_fps"] == pytest.approx(1.0, abs=0.01)
     cal = rules.evaluar(f)
     assert cal.valida and cal.motivos == []
@@ -124,13 +126,13 @@ def test_calidad_rechaza_codigos_desalineados():
     assert Calidad(valida=False, motivos=["a"]).codigos == []
 
 
-# Copia literal de los umbrales anteriores al JSON: mover uno debe ser una decisión explícita.
+# Copia literal de los umbrales del JSON: mover uno debe ser una decisión explícita.
 REGLAS_ESPERADAS = [
     ("pct_rostro", 90.0, None, "Rostro fuera de cuadro o no detectado", "FACE_LOST"),
     ("brillo_ojos", 40.0, None, "Poca luz", "LOW_LIGHT"),
     ("brillo_ojos", None, 235.0, "Demasiada luz o contraluz", "HIGH_LIGHT"),
     ("contraste_ojos", 8.0, None, "Poco contraste en los ojos", "LOW_CONTRAST"),
-    ("nitidez_ojos", 15.0, None, "Imagen borrosa", "BLUR"),
+    ("nitidez_ojos", 250.0, None, "Imagen borrosa", "BLUR"),
     ("distancia_ojos_px", 60.0, None, "Rostro muy lejos de la cámara", "FACE_FAR"),
     ("giro_cabeza_abs_deg", None, 20.0, "Cabeza girada", "HEAD_TURNED"),
     ("pct_ojos_abiertos", 80.0, None, "Ojos cerrados demasiado tiempo", "EYES_CLOSED"),
@@ -140,7 +142,7 @@ REGLAS_ESPERADAS = [
 ]
 
 
-def test_reglas_del_json_iguales_a_las_anteriores():
+def test_reglas_del_json_tienen_los_valores_acordados():
     assert rules.RUTA_REGLAS.exists()
     esperadas = tuple(rules.Regla(*r) for r in REGLAS_ESPERADAS)
     assert rules.cargar_reglas() == esperadas
@@ -173,7 +175,7 @@ def test_laplaciano_equivale_a_scipy(forma, rng):
         np.testing.assert_allclose(features.laplaciano(g), laplace(g), rtol=0, atol=1e-9)
 
 
-def test_caracteristicas_cuadro_iguales_a_la_version_con_scipy(rng):
+def test_caracteristicas_cuadro_coinciden_con_scipy(rng):
     puntos = np.full((478, 3), np.nan)
     puntos[[33, 263, 159, 145, 386, 374], :2] = [
         [90, 100],
@@ -188,7 +190,66 @@ def test_caracteristicas_cuadro_iguales_a_la_version_con_scipy(rng):
             img = rng.integers(0, 256, (240, 320, 3)).astype(np.uint8)
             y0, y1, x0, x1 = features.roi_ojos(pts, 320, 240)
             g = features.gris(img[y0:y1, x0:x1])
-            esperado = (g.mean(), g.std(), laplace(g).var())
+            esperado = (g.mean(), g.std(), laplace(features.reducir_a_ancho(g)).var())
             np.testing.assert_allclose(
                 features.caracteristicas_cuadro(img, pts), esperado, rtol=0, atol=1e-9
             )
+
+
+def test_reducir_a_ancho_promedia_por_area():
+    g = np.arange(32.0).reshape(4, 8)
+    esperado = g.reshape(2, 2, 4, 2).mean(axis=(1, 3))
+    # 4x8 a ancho 4: cada píxel nuevo es la media exacta de un bloque de 2x2 (alto mínimo 3)
+    np.testing.assert_allclose(
+        features._pesos_area(4, 2) @ g @ features._pesos_area(8, 4).T, esperado
+    )
+    for forma, sale in (((123, 213), (37, 64)), ((26, 78), (21, 64)), ((3, 200), (3, 64))):
+        r = features.reducir_a_ancho(np.full(forma, 77.0))
+        assert r.shape == sale
+        np.testing.assert_allclose(r, 77.0)  # no cambia el brillo
+
+
+def _ojos(distancia, sigma_rel, rng, grande=640):
+    """Dos ojos sintéticos a ``distancia`` px entre esquinas, con ruido de sensor."""
+    yy, xx = np.mgrid[: int(0.42 * grande), : int(1.3 * grande)].astype(float)
+    g = np.full(xx.shape, 150.0)
+    for cx in (0.315 * grande, 0.985 * grande):
+        cy = 0.23 * grande
+        u = (xx - cx) / (0.165 * grande)
+        ojo = np.abs(yy - cy) < 0.075 * grande * np.sqrt(np.clip(1 - u**2, 0, 1))
+        r = np.hypot(xx - cx, yy - cy)
+        g[ojo] = 210.0
+        g[ojo & (r < 0.058 * grande)] = 75.0
+        g[ojo & (r < 0.024 * grande)] = 12.0
+    if sigma_rel:
+        g = gaussian_filter(g, sigma_rel * grande)
+    k = distancia / grande
+    alto, ancho = round(g.shape[0] * k), round(g.shape[1] * k)
+    g = features._pesos_area(g.shape[0], alto) @ g @ features._pesos_area(g.shape[1], ancho).T
+    rgb = np.repeat(g[..., None], 3, axis=-1) + rng.normal(0, 3, (alto, ancho, 3))
+    return features.gris(np.clip(np.round(rgb), 0, 255))
+
+
+def test_nitidez_depende_poco_de_la_distancia_y_separa_lo_borroso(rng):
+    def nitidez(g):
+        return features.laplaciano(features.reducir_a_ancho(g)).var()
+
+    distancias = (60, 100, 160, 320)
+    nitidas = [_ojos(d, 0.0, rng) for d in distancias]
+    borrosas = [_ojos(d, 0.03, rng) for d in distancias]
+    nueva = [nitidez(g) for g in nitidas]
+    anterior = [features.laplaciano(g).var() for g in nitidas]
+    assert max(nueva) / min(nueva) < 2.5
+    assert max(nueva) / min(nueva) < 0.7 * max(anterior) / min(anterior)
+    umbral = next(r.minimo for r in rules.REGLAS if r.codigo == "BLUR")
+    assert max(nitidez(g) for g in borrosas) < umbral < min(nueva)
+
+
+def test_modelo_sintetico_rechaza_rostro_ausente_aunque_haya_nitidez():
+    """Con la escala anterior de nitidez, una imagen nítida tapaba cualquier otro defecto."""
+    ruta = Path(__file__).resolve().parents[2] / "models" / "calidad_SINTETICO.json"
+    m = model.ModeloCalidad.cargar(ruta)
+    x = {k: media for k, (media, _) in sintetico_calidad.BUENA.items()}
+    assert m.probabilidad_valida(np.array([[x[v] for v in m.variables]]))[0] >= m.umbral
+    x["pct_rostro"] = 50.0
+    assert m.probabilidad_valida(np.array([[x[v] for v in m.variables]]))[0] < m.umbral
