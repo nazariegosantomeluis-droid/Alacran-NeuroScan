@@ -80,6 +80,9 @@ Reentrenado en diciembre de 2026 por el cambio de definición de la nitidez (ver
 sección 8). Con la escala anterior, una imagen con nitidez realista compensaba cualquier otro
 defecto. **Límite que queda:** al ser una suma lineal, una nitidez muy alta (~3300) todavía puede
 compensar defectos moderados, como poca luz o rostro lejano; las reglas no tienen ese problema.
+También pasa al revés: en la prueba de punta a punta con la foto pública desenfocada (nitidez ~35), el
+modelo la aceptó porque lo demás era perfecto, y las reglas la rechazaron con `BLUR`. Antes de usar
+un modelo en campo hay que decidir si se exige pasar también las reglas.
 
 ## Lo que falta para una evaluación real
 
