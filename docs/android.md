@@ -69,3 +69,5 @@ Python es la referencia; estos cambios de comportamiento todavía **no** están 
 - Actividad: puntos con visibilidad ≥ 0.5, suavizado Savitzky-Golay (ventana 0.2 s) y mínimo de 3 puntos.
 - Toques: solo el bloque `toques` y estados `ok` / `sin_toques` / `mano_perdida`.
 - `procesar()` no calcula métricas si la captura no es válida.
+- Brillo, contraste y nitidez de la zona de ojos (`quality/features.py`): luma BT.601 (en Android, el plano Y)
+  y laplaciano de 4 vecinos con el píxel de la orilla repetido, sin SciPy.

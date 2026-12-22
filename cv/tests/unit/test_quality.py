@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.ndimage import laplace
 
 from neuroscan_cv.data import sintetico, sintetico_calidad
 from neuroscan_cv.quality import augment, features, model, rules
@@ -162,3 +163,32 @@ def test_copia_de_reglas_para_kotlin_al_dia():
     assert json.loads(copia.read_text(encoding="utf-8")) == json.loads(
         rules.RUTA_REGLAS.read_text(encoding="utf-8")
     ), "Corre scripts/exportar_paridad_kotlin.py"
+
+
+@pytest.mark.parametrize(
+    "forma", [(1, 9), (9, 1), (2, 5), (3, 3), (17, 64), (60, 160), (121, 77), (240, 320)]
+)
+def test_laplaciano_equivale_a_scipy(forma, rng):
+    for g in (rng.uniform(0, 255, forma), rng.integers(0, 256, forma).astype(float)):
+        np.testing.assert_allclose(features.laplaciano(g), laplace(g), rtol=0, atol=1e-9)
+
+
+def test_caracteristicas_cuadro_iguales_a_la_version_con_scipy(rng):
+    puntos = np.full((478, 3), np.nan)
+    puntos[[33, 263, 159, 145, 386, 374], :2] = [
+        [90, 100],
+        [230, 100],
+        [110, 92],
+        [110, 108],
+        [210, 92],
+        [210, 108],
+    ]
+    for pts in (None, puntos):
+        for _ in range(5):
+            img = rng.integers(0, 256, (240, 320, 3)).astype(np.uint8)
+            y0, y1, x0, x1 = features.roi_ojos(pts, 320, 240)
+            g = features.gris(img[y0:y1, x0:x1])
+            esperado = (g.mean(), g.std(), laplace(g).var())
+            np.testing.assert_allclose(
+                features.caracteristicas_cuadro(img, pts), esperado, rtol=0, atol=1e-9
+            )
