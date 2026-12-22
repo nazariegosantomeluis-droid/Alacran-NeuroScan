@@ -158,7 +158,8 @@ zona de los ojos; % de cuadros con rostro; distancia entre ojos (px); giro de ca
 ojos abiertos; fps real/esperado; fracción de cuadros perdidos; temblor de cámara
 (movimiento de puntos rígidos / distancia entre ojos, por cuadro).
 
-Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía):
+Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los valores viven en
+`cv/models/calidad_reglas.json`, compartido por Python y Kotlin:
 
 | Característica | Umbral | Mensaje | Código |
 |---|---|---|---|

@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -118,3 +121,44 @@ def test_calidad_rechaza_codigos_desalineados():
         Calidad(valida=False, motivos=["a", "b"], codigos=["X"])
     # sin códigos (JSON viejo) sigue siendo válido
     assert Calidad(valida=False, motivos=["a"]).codigos == []
+
+
+# Copia literal de los umbrales anteriores al JSON: mover uno debe ser una decisión explícita.
+REGLAS_ESPERADAS = [
+    ("pct_rostro", 90.0, None, "Rostro fuera de cuadro o no detectado", "FACE_LOST"),
+    ("brillo_ojos", 40.0, None, "Poca luz", "LOW_LIGHT"),
+    ("brillo_ojos", None, 235.0, "Demasiada luz o contraluz", "HIGH_LIGHT"),
+    ("contraste_ojos", 8.0, None, "Poco contraste en los ojos", "LOW_CONTRAST"),
+    ("nitidez_ojos", 15.0, None, "Imagen borrosa", "BLUR"),
+    ("distancia_ojos_px", 60.0, None, "Rostro muy lejos de la cámara", "FACE_FAR"),
+    ("giro_cabeza_abs_deg", None, 20.0, "Cabeza girada", "HEAD_TURNED"),
+    ("pct_ojos_abiertos", 80.0, None, "Ojos cerrados demasiado tiempo", "EYES_CLOSED"),
+    ("razon_fps", 0.8, None, "La cámara grabó menos cuadros de los esperados", "LOW_FPS"),
+    ("fraccion_perdidos", None, 0.05, "Se perdieron cuadros", "DROPPED_FRAMES"),
+    ("temblor_camara", None, 0.02, "La cámara se movió", "CAMERA_MOTION"),
+]
+
+
+def test_reglas_del_json_iguales_a_las_anteriores():
+    assert rules.RUTA_REGLAS.exists()
+    esperadas = tuple(rules.Regla(*r) for r in REGLAS_ESPERADAS)
+    assert rules.cargar_reglas() == esperadas
+    assert rules.REGLAS == esperadas
+    assert rules.REGLAS_RESPALDO == esperadas
+
+
+def test_reglas_usan_respaldo_solo_si_falta_el_archivo(tmp_path):
+    assert rules.cargar_reglas(tmp_path / "no_existe.json") == rules.REGLAS_RESPALDO
+    malo = tmp_path / "malo.json"
+    for texto in ("{", "{}", '{"reglas": []}', '{"reglas": [{"caracteristica": "x"}]}'):
+        malo.write_text(texto, encoding="utf-8")
+        with pytest.raises(ValueError, match="Reglas de calidad"):
+            rules.cargar_reglas(malo)
+
+
+def test_copia_de_reglas_para_kotlin_al_dia():
+    raiz = Path(__file__).resolve().parents[3]
+    copia = raiz / "android/cv-core/src/test/resources/paridad/calidad_reglas.json"
+    assert json.loads(copia.read_text(encoding="utf-8")) == json.loads(
+        rules.RUTA_REGLAS.read_text(encoding="utf-8")
+    ), "Corre scripts/exportar_paridad_kotlin.py"

@@ -3,11 +3,17 @@
 TODOS los umbrales son PROPUESTAS de partida (la guía técnica fija 90 % de cuadros con
 rostro); se recalibran con capturas reales y degradadas. Cada regla tiene un mensaje
 en lenguaje claro para la app.
+
+Los umbrales viven en ``cv/models/calidad_reglas.json``, que comparten Python y Kotlin.
+``REGLAS_RESPALDO`` es la misma tabla para cuando el paquete se instala sin ``models/``;
+una prueba obliga a que ambas sean idénticas.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -23,7 +29,10 @@ class Regla:
     codigo: str = ""
 
 
-REGLAS: tuple[Regla, ...] = (
+# src/neuroscan_cv/quality/ -> cv/models
+RUTA_REGLAS = Path(__file__).resolve().parents[3] / "models" / "calidad_reglas.json"
+
+REGLAS_RESPALDO: tuple[Regla, ...] = (
     Regla("pct_rostro", 90.0, None, "Rostro fuera de cuadro o no detectado", "FACE_LOST"),
     Regla("brillo_ojos", 40.0, None, "Poca luz", "LOW_LIGHT"),
     Regla("brillo_ojos", None, 235.0, "Demasiada luz o contraluz", "HIGH_LIGHT"),
@@ -36,6 +45,37 @@ REGLAS: tuple[Regla, ...] = (
     Regla("fraccion_perdidos", None, 0.05, "Se perdieron cuadros", "DROPPED_FRAMES"),
     Regla("temblor_camara", None, 0.02, "La cámara se movió", "CAMERA_MOTION"),
 )
+
+
+def cargar_reglas(ruta: str | Path = RUTA_REGLAS) -> tuple[Regla, ...]:
+    """Lee las reglas del JSON compartido; si el archivo no existe usa ``REGLAS_RESPALDO``.
+
+    Un archivo presente pero dañado sí es un error: usar el respaldo en silencio
+    escondería que Python y Android están aplicando umbrales distintos.
+    """
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return REGLAS_RESPALDO
+    try:
+        filas = json.loads(ruta.read_text(encoding="utf-8"))["reglas"]
+        reglas = tuple(
+            Regla(
+                caracteristica=str(f["caracteristica"]),
+                minimo=None if f["minimo"] is None else float(f["minimo"]),
+                maximo=None if f["maximo"] is None else float(f["maximo"]),
+                mensaje=str(f["mensaje"]),
+                codigo=str(f["codigo"]),
+            )
+            for f in filas
+        )
+    except (KeyError, TypeError, ValueError) as e:
+        raise ValueError(f"Reglas de calidad mal formadas en {ruta}: {e!r}") from e
+    if not reglas:
+        raise ValueError(f"Reglas de calidad vacías en {ruta}")
+    return reglas
+
+
+REGLAS: tuple[Regla, ...] = cargar_reglas()
 
 
 def evaluar(caracteristicas: dict[str, float], reglas: tuple[Regla, ...] = REGLAS) -> Calidad:
