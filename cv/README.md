@@ -2,19 +2,28 @@
 
 Referencia en Python del módulo de visión computacional de **Alacrán NeuroScan**: recibe un
 video de 90 s del teléfono y devuelve un JSON con métricas oculares, motoras, orofaciales y
-de calidad, cada una con su intervalo de confianza. Sirve para **seguimiento longitudinal
+de calidad. Las métricas oculares llevan intervalo de confianza. Sirve para **seguimiento longitudinal
 dentro del mismo paciente**. No diagnostica ni clasifica la gravedad.
 
 > Estado: código completo y probado con **datos sintéticos**. Todavía no hay clips del
 > avatar, del fantoma ni de voluntarios; ninguna cifra de este repositorio es desempeño real.
 
-## Instalación (Python 3.11 o más nuevo)
+## Instalación (Python 3.11, la versión que usa CI)
 
 ```bash
 cd cv
 uv venv -p 3.11 && source .venv/bin/activate     # o: python -m venv .venv
 uv pip install -e ".[video,ml,dev,plots]"         # o: pip install -e ".[video,ml,dev,plots]"
 python scripts/descargar_modelos.py               # verifica los .task de MediaPipe (SHA-256)
+```
+
+En Windows (PowerShell):
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[video,ml,dev,plots]"
+python scripts/descargar_modelos.py
 ```
 
 En Linux sin escritorio, MediaPipe necesita `libegl1` y `libgles2` (`apt install libegl1 libgles2`).
@@ -29,6 +38,9 @@ python -m neuroscan_cv.run captura.mp4 --tiempos tiempos.csv --estimulo estimulo
 # Modo pasivo (sin estímulo): métricas en fracciones del ancho del ojo
 python -m neuroscan_cv.run captura.mp4 --cuerpo
 
+# Con el modelo de calidad en lugar de las reglas (el incluido es SINTÉTICO: solo para pruebas)
+python -m neuroscan_cv.run captura.mp4 --modelo-calidad models/calidad_SINTETICO.json
+
 # Evaluación reproducible (escribe runs/<fecha>-<dataset>/)
 python -m neuroscan_cv.evaluate --dataset avatar-sintetico
 python -m neuroscan_cv.evaluate --dataset calidad-sintetico
@@ -37,6 +49,14 @@ python -m neuroscan_cv.evaluate --dataset calidad-sintetico
 python -m neuroscan_cv.export savgol --fs 30 60
 python -m neuroscan_cv.export calidad-sintetico
 ```
+
+## Calidad y métricas sin valor
+
+- Si la captura **no es válida**, `metricas` sale vacío y `calidad.motivos` / `calidad.codigos`
+  dicen por qué (por ejemplo `LOW_LIGHT` o `BLUR`).
+- Si solo falta la mano o el cuerpo, esa métrica sale con `valor: null` y
+  `motivo_sin_valor` (`HAND_LOST` o `POSE_LOST`): no es lo mismo que 0 toques.
+- Los umbrales están en `models/calidad_reglas.json` y son propuestas sin calibrar.
 
 ## Pruebas
 
@@ -53,7 +73,7 @@ src/neuroscan_cv/
   io/          video.py (OpenCV, tiempo real por cuadro), timestamps.py (cuadros perdidos)
   landmarks/   mediapipe_runner.py (cara 478 / manos 21 / cuerpo 33), tabla.py, cache.py (Parquet)
   ocular/      geometry.py, filters.py, calibration.py, saccades.py, metrics.py
-  motor/       tapping.py, activity.py
+  motor/       tapping.py, activity.py, picos.py (detector propio, sin SciPy)
   orofacial/   blendshapes.py (exploratorio)
   quality/     features.py, rules.py, model.py, augment.py
   stats/       bootstrap.py, mdc.py, compare.py
@@ -62,8 +82,9 @@ src/neuroscan_cv/
   schema.py    contrato de salida (Pydantic)
   run.py · evaluate.py · export.py · golden.py
 tests/unit · tests/golden · tests/integration
-models/        .task de MediaPipe con hash, savgol.json, calidad_SINTETICO.json
-scripts/       descargar_modelos.py, generar_golden.py
+models/        .task de MediaPipe con hash, savgol.json, calidad_SINTETICO.json,
+               calidad_reglas.json (umbrales compartidos con Kotlin)
+scripts/       descargar_modelos.py, generar_golden.py, exportar_paridad_kotlin.py
 ```
 
 Especificación de cada métrica, umbrales y fuentes: [`../docs/metricas.md`](../docs/metricas.md).

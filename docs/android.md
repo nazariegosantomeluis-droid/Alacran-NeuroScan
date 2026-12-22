@@ -56,7 +56,7 @@ python scripts/exportar_paridad_kotlin.py
 - El modelo de calidad incluido es **SINTÉTICO**: hay que reemplazarlo por uno entrenado con
   capturas reales antes de cualquier piloto.
 
-## Cambios de la rama `ia/parche-*` que hay que portar a Kotlin
+## Cambios de la Fase 1 (rama `ia/motor-local`) que hay que portar a Kotlin
 
 Python es la referencia; estos cambios de comportamiento todavía **no** están en `cv-core`:
 
