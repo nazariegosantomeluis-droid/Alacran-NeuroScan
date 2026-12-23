@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neuroscan.org/schemas/v1.0.0/patient.schema.json",
+  "title": "Paciente",
+  "description": "Entidad anónima del paciente evaluado en Alacrán NeuroScan (v1.0.0)",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "Identificador anónimo generado en el dispositivo (ej. NS-4F7K)",
+      "pattern": "^NS-[A-Z0-9]{4,}$"
+    },
+    "age_years": {
+      "type": "integer",
+      "description": "Edad del paciente en años cumplidos",
+      "minimum": 0,
+      "maximum": 120
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fecha y hora de registro en formato ISO 8601"
+    },
+    "device_id": {
+      "type": "string",
+      "description": "Identificador único del teléfono o tableta donde se registró"
+    }
+  },
+  "required": [
+    "patient_id",
+    "age_years",
+    "created_at",
+    "device_id"
+  ],
+  "additionalProperties": false
+}
