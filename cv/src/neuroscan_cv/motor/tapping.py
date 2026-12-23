@@ -25,7 +25,7 @@ más largo); si no hay estímulo, se analiza toda la captura.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -59,13 +59,22 @@ def senal_apertura(manos: TablaPuntos, ranura: int = 0) -> np.ndarray:
         return d / escala
 
 
-def ranura_mas_activa(manos: TablaPuntos) -> int:
-    """La mano con más variación de apertura es la que está tocando."""
+def ranura_mas_activa(manos: TablaPuntos, pct_validos_min: float = PCT_MANO_MIN) -> int:
+    """La mano con más variación de apertura es la que está tocando.
+
+    Primero se comparan solo las manos vistas en al menos ``pct_validos_min`` % de los
+    cuadros: una detección falsa de pocos cuadros puede variar mucho y ocultar a la mano
+    que sí se ve. Si ninguna llega al mínimo, se toma la que más se vio.
+    """
+    aperturas = [senal_apertura(manos, r) for r in range(manos.puntos.shape[1])]
+    pct = [float(100 * np.mean(np.isfinite(a))) if a.size else 0.0 for a in aperturas]
+    if max(pct) == 0 or max(pct) < pct_validos_min:
+        return int(np.argmax(pct))
     var = [
-        np.nanvar(senal_apertura(manos, r)) if manos.presente[:, r].any() else -1.0
-        for r in range(manos.puntos.shape[1])
+        float(np.nanvar(a)) if p > 0 and p >= pct_validos_min else -1.0
+        for a, p in zip(aperturas, pct, strict=True)
     ]
-    return int(np.nanargmax(var))
+    return int(np.argmax(var))
 
 
 def analizar_senal(
@@ -161,10 +170,9 @@ def analizar(
         if tramo is None:
             return analizar_senal(manos.t_s[:0], np.array([]), **kw)
         a, b = tramo
+    bloque = replace(
+        manos, t_s=manos.t_s[a:b], puntos=manos.puntos[a:b], presente=manos.presente[a:b]
+    )
     if ranura is None:
-        var = [
-            np.nanvar(senal_apertura(manos, r)[a:b]) if manos.presente[a:b, r].any() else -1.0
-            for r in range(manos.puntos.shape[1])
-        ]
-        ranura = int(np.nanargmax(var))
-    return analizar_senal(manos.t_s[a:b], senal_apertura(manos, ranura)[a:b], **kw)
+        ranura = ranura_mas_activa(bloque, kw.get("pct_validos_min", PCT_MANO_MIN))
+    return analizar_senal(bloque.t_s, senal_apertura(bloque, ranura), **kw)

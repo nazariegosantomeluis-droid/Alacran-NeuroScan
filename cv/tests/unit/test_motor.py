@@ -197,3 +197,16 @@ def test_mano_perdida_no_es_cero_toques():
 def test_mascara_vacia_es_mano_perdida():
     manos = _manos(np.full(300, 0.4))
     assert tapping.analizar(manos, mascara=np.zeros(300, bool)).estado == "mano_perdida"
+
+
+def test_deteccion_falsa_breve_no_oculta_a_la_mano_que_toca():
+    """Regresión: 8 cuadros falsos muy variables en la otra ranura daban ``mano_perdida``."""
+    t = np.arange(300) / 30.0
+    manos = _manos(0.5 + 0.5 * np.cos(2 * np.pi * 2.0 * t))
+    manos.puntos[:8, 1] = manos.puntos[:8, 0]
+    manos.puntos[:4, 1, 8, 0] = 600
+    manos.presente[:8, 1] = True
+    assert tapping.ranura_mas_activa(manos) == 0
+    for mascara in (None, np.ones(300, bool)):
+        r = tapping.analizar(manos, mascara=mascara)
+        assert r.estado == "ok" and r.n_toques in (19, 20)
