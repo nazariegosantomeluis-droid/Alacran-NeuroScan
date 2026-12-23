@@ -9,6 +9,7 @@ de referencia SINTÉTICAS y del modelo de calidad SINTÉTICO.
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +21,7 @@ from neuroscan_cv.ocular.metrics import bcea, dispersion_direccional, mascara_sa
 from neuroscan_cv.pipeline import senal_ocular
 from neuroscan_cv.quality.features import NOMBRES
 from neuroscan_cv.quality.model import ModeloCalidad
+from neuroscan_cv.quality.rules import RUTA_REGLAS
 
 RAIZ = Path(__file__).resolve().parents[2]
 DESTINO = RAIZ / "android" / "cv-core" / "src" / "test" / "resources" / "paridad"
@@ -94,7 +96,9 @@ def main() -> None:
         json.dumps({"x": lista(x), "casos": casos}), encoding="utf-8"
     )
 
-    modelo = ModeloCalidad.cargar(RAIZ / "cv" / "models" / "calidad_SINTETICO.json")
+    ruta_modelo = RAIZ / "cv" / "models" / "calidad_SINTETICO.json"
+    shutil.copyfile(ruta_modelo, DESTINO.parent / ruta_modelo.name)
+    modelo = ModeloCalidad.cargar(ruta_modelo)
     df = sintetico_calidad.generar(n_personas=5, semilla=9)
     X = df[list(NOMBRES)].to_numpy(float).copy()
     X[0, 2] = np.nan  # faltante: Kotlin debe usar la media igual que Python
@@ -107,7 +111,8 @@ def main() -> None:
         ),
         encoding="utf-8",
     )
-    print("escritos savgol.json y calidad.json")
+    shutil.copyfile(RUTA_REGLAS, DESTINO / RUTA_REGLAS.name)
+    print("escritos savgol.json, calidad.json y calidad_reglas.json")
 
 
 if __name__ == "__main__":

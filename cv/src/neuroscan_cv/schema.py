@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-ESQUEMA_VERSION = "0.1.0"
+ESQUEMA_VERSION = "0.2.0"
 
 Modulo = Literal["ocular", "motor", "orofacial"]
 
@@ -40,6 +40,9 @@ class Metrica(BaseModel):
     n_ventanas: int | None = None
     exploratoria: bool = False
     nota: str | None = None
+    # Código estable (p. ej. "HAND_LOST", "POSE_LOST") cuando ``valor`` es None porque la
+    # señal no alcanzó; la app lo traduce a texto. None si hay valor o no aplica.
+    motivo_sin_valor: str | None = None
 
 
 class Calidad(BaseModel):
@@ -50,8 +53,17 @@ class Calidad(BaseModel):
     valida: bool
     probabilidad_valida: float | None = Field(None, ge=0, le=1)
     motivos: list[str] = Field(default_factory=list)
+    # Códigos estables, uno por motivo y en el mismo orden (LOW_LIGHT, BLUR, FACE_LOST...).
+    # La app traduce los códigos; ``motivos`` queda como texto de respaldo en español.
+    codigos: list[str] = Field(default_factory=list)
     caracteristicas: dict[str, float] = Field(default_factory=dict)
     metodo: Literal["reglas", "modelo"] = "reglas"
+
+    @model_validator(mode="after")
+    def _codigos_alineados(self) -> Calidad:
+        if self.codigos and len(self.codigos) != len(self.motivos):
+            raise ValueError("codigos debe tener un código por cada motivo, en el mismo orden")
+        return self
 
 
 class Resultado(BaseModel):
@@ -72,6 +84,12 @@ class Resultado(BaseModel):
         "Seguimiento longitudinal dentro del mismo paciente. "
         "No diagnostica ni clasifica la gravedad."
     )
+
+    @model_validator(mode="after")
+    def _invalida_sin_metricas(self) -> Resultado:
+        if not self.calidad.valida and self.metricas:
+            raise ValueError("Una captura no válida no puede traer métricas.")
+        return self
 
     def metrica(self, nombre: str) -> Metrica:
         for m in self.metricas:

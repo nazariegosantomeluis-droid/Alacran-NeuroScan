@@ -25,7 +25,7 @@ from neuroscan_cv.landmarks import cache
 from neuroscan_cv.landmarks.mediapipe_runner import extraer, ruta_modelo, version_modelo
 from neuroscan_cv.landmarks.tabla import TablaPuntos
 from neuroscan_cv.pipeline import Config, procesar
-from neuroscan_cv.quality.features import caracteristicas_cuadro
+from neuroscan_cv.quality.features import ANCHO_NITIDEZ_PX, caracteristicas_cuadro
 from neuroscan_cv.quality.model import ModeloCalidad
 
 
@@ -39,11 +39,15 @@ def _tabla(
 ) -> tuple[TablaPuntos, bool]:
     ver = version_modelo(ruta_modelo(modelo))
     rc = cache.ruta_cache(dir_cache, hash_video, modelo, ver)
-    extra = rc.with_suffix(".calidad.npy")
+    # El nombre lleva el ancho de la nitidez para no reutilizar valores de otra definición.
+    extra = rc.with_suffix(f".calidad_n{ANCHO_NITIDEZ_PX}.npy")
     if rc.exists() and (recolectar is None or extra.exists()):
-        if recolectar is not None:
-            recolectar.extend(np.load(extra).tolist())
-        return cache.cargar(rc), True
+        tabla_cache = cache.cargar(rc)
+        # Una caché de cuerpo anterior a la visibilidad no sirve: se vuelve a extraer.
+        if modelo != "cuerpo" or tabla_cache.visibilidad is not None:
+            if recolectar is not None:
+                recolectar.extend(np.load(extra).tolist())
+            return tabla_cache, True
     filas: list = []
 
     def cb(rgb: np.ndarray, pts: np.ndarray | None) -> None:
