@@ -56,7 +56,7 @@ python scripts/exportar_paridad_kotlin.py
 - El modelo de calidad incluido es **SINTÉTICO**: hay que reemplazarlo por uno entrenado con
   capturas reales antes de cualquier piloto.
 
-## Cambios de la Fase 1 (rama `ia/motor-local`) que hay que portar a Kotlin
+## Cambios de la Fase 1 que hay que portar a Kotlin
 
 Python es la referencia; estos cambios de comportamiento todavía **no** están en `cv-core`:
 
@@ -67,7 +67,8 @@ Python es la referencia; estos cambios de comportamiento todavía **no** están 
 - Detector de picos propio (`motor/picos.py`): mismas reglas que `find_peaks` (meseta al punto medio,
   separación por altura, prominencia). Es lo que usa el conteo de toques.
 - Actividad: puntos con visibilidad ≥ 0.5, suavizado Savitzky-Golay (ventana 0.2 s) y mínimo de 3 puntos.
-- Toques: solo el bloque `toques` y estados `ok` / `sin_toques` / `mano_perdida`.
+- Toques: solo el bloque `toques` y estados `ok` / `sin_toques` / `mano_perdida`. La mano se elige entre
+  las vistas en al menos 70 % de los cuadros.
 - `procesar()` no calcula métricas si la captura no es válida.
 - Brillo, contraste y nitidez de la zona de ojos (`quality/features.py`): luma BT.601 (en Android, el plano Y)
   y laplaciano de 4 vecinos con el píxel de la orilla repetido, sin SciPy. La nitidez se mide tras llevar

@@ -108,7 +108,7 @@ alacran-neuroscan/
 
 | Carpeta | Responsable (propuesta) | Qué va dentro | Estado hoy |
 |---|---|---|---|
-| `cv/` | Líder/IA | Motor de referencia en Python: lee el video, corre MediaPipe y calcula métricas oculares, motoras, orofaciales y de calidad (las oculares, con intervalo de confianza). | Código y 210 pruebas |
+| `cv/` | Líder/IA | Motor de referencia en Python: lee el video, corre MediaPipe y calcula métricas oculares, motoras, orofaciales y de calidad (las oculares, con intervalo de confianza). | Código y 212 pruebas |
 | `android/cv-core/` | Líder/IA | La parte ya portada a Kotlin para el teléfono; una prueba de paridad obliga a que dé lo mismo que Python. | Código y 11 pruebas |
 | `android/app/` | Front end | La app: pantallas, cámara, reproducción del examen. | Vacía, con README |
 | `android/almacenamiento/` | Back end y datos | Guardado local cifrado en el teléfono y exportación anónima. | Vacía, con README |
@@ -120,7 +120,7 @@ alacran-neuroscan/
 | `docs/clinico/` | Investigación clínica | Protocolo del estudio, consentimientos, comité de ética, signos neurológicos. | Vacía, con README |
 | `docs/diseno/` | Diseño UX/UI | Flujos de pantallas, guía visual, enlaces a prototipos, usabilidad. | Vacía, con README |
 | `docs/competencia/` | Pitch e impacto | Brief, pitch, impacto y figuras para Johns Hopkins. | Vacía, con README |
-| `docs/decisiones/` | Todo el equipo | Una decisión por archivo, con plantilla. | Plantilla y 0002 (propuesta) |
+| `docs/decisiones/` | Todo el equipo | Una decisión por archivo, con plantilla. | Plantilla y 0002 (aceptada) |
 | `docs/*.md` | Líder/IA y Back end | Métricas, evaluación, Android, referencias, arquitectura. | Escritos |
 | `.github/` | Líder | CI (pruebas automáticas en cada PR), plantillas de PR e issues, `CODEOWNERS` (quién revisa cada carpeta). | Escrito |
 

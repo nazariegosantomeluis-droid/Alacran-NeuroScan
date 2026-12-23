@@ -169,6 +169,20 @@ def test_pose_perdida_da_valor_nulo_y_codigo():
     assert all(m.valor is None and m.motivo_sin_valor == "POSE_LOST" for m in ms)
 
 
+def test_actividad_informa_cuantos_puntos_se_vieron():
+    """Decisión 0002: sin ese dato no se sabe si dos capturas son comparables."""
+    n = 300
+    p = np.zeros((n, 1, 33, 3))
+    p[:, 0, 12, 0] = 100.0  # hombros a 100 px
+    vis = np.ones((n, 1, 33))
+    vis[:, 0, [25, 26, 27, 28]] = 0.05  # piernas fuera del cuadro
+    cuerpo = TablaPuntos(
+        "cuerpo", np.arange(n) / 30.0, p, np.ones((n, 1), bool), 640, 480, visibilidad=vis
+    )
+    for m in metricas_motoras(None, cuerpo, CFG):
+        assert m.valor == 0.0 and "5.0 de 9" in (m.nota or "")
+
+
 def test_resultado_con_motora_perdida_sigue_validando_y_serializa():
     clip, est = sintetico.protocolo_guiado("swj", amplitud_deg=4)
     manos = _manos_con_apertura(np.full(300, np.nan))

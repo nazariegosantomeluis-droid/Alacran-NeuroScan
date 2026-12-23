@@ -5,4 +5,4 @@ calidad, cada una con su intervalo de confianza. Sirve para seguimiento longitud
 dentro del mismo paciente: NO diagnostica ni clasifica la gravedad.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

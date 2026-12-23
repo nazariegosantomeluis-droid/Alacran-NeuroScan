@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-ESQUEMA_VERSION = "0.1.0"
+ESQUEMA_VERSION = "0.2.0"
 
 Modulo = Literal["ocular", "motor", "orofacial"]
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neuroscan-cv"
-version = "0.1.0"
+version = "0.2.0"
 description = "Alacrán NeuroScan: pipeline de visión computacional (referencia en Python) para métricas oculares, motoras, orofaciales y de calidad. No diagnostica ni clasifica gravedad."
 readme = "README.md"
 requires-python = ">=3.11"

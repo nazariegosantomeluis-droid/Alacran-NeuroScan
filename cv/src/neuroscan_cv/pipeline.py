@@ -437,7 +437,8 @@ def metricas_motoras(
             f"(mínimo {activity.PCT_CUADROS_VALIDOS_MIN:.0f} %, con al menos "
             f"{activity.MIN_PUNTOS} puntos): no se calculó la actividad."
             if perdida
-            else None
+            else f"Puntos visibles en promedio: {a.n_puntos_medio:.1f} de "
+            f"{len(activity.PUNTOS_ACTIVIDAD)}. Solo se compara con capturas de encuadre similar."
         )
         for nombre, valor, unidad in (
             ("indice_actividad", a.indice_actividad, "anchos de hombro/s"),

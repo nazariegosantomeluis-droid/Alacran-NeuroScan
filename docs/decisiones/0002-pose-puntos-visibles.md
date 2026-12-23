@@ -1,8 +1,8 @@
 # 0002 Qué puntos de pose usa el índice de actividad (modo pasivo)
 
-- Fecha: 2026-12-21
-- Quién decide: Luis (líder de IA), con Front end y Hardware por el encuadre
-- Estado: propuesta
+- Fecha: 2026-12-23 (propuesta el 2026-12-21)
+- Quién decide: Luis (líder de IA)
+- Estado: aceptada
 
 ## Contexto
 
@@ -17,7 +17,7 @@ velocidad falsa a la mediana (prueba `test_actividad_ignora_puntos_no_visibles`)
 
 ## Opciones consideradas
 
-1. **Subconjunto visible (implementado).** Se usan los puntos con `visibilidad ≥ 0.5` en
+1. **Subconjunto visible (elegida).** Se usan los puntos con `visibilidad ≥ 0.5` en
    cada cuadro; el cuadro vale si hay al menos 3 con velocidad; si faltan los hombros o
    menos del 70 % de los cuadros valen, la captura de actividad es `pose_perdida`.
    Mantiene la definición de la guía y se adapta a lo que el encuadre deje ver.
@@ -29,13 +29,25 @@ velocidad falsa a la mediana (prueba `test_actividad_ignora_puntos_no_visibles`)
 
 ## Decisión
 
-Pendiente. Mientras tanto queda la opción 1. Riesgo de la opción 1: si en una captura se
-ven las piernas y en la siguiente no, el índice no es comparable entre ambas. Se propone
-medir con videos reales del soporte cuántos puntos se ven en promedio (`n_puntos_medio` en
-`ResultadoActividad`) y, si casi nunca hay piernas, pasar a la opción 2.
+Se adopta la **opción 1**: el índice usa los puntos visibles de cada cuadro. Mantiene la
+definición de la guía y no descarta capturas en las que falte algún punto. Todavía no hay
+videos con el soporte real que justifiquen cambiar la definición de la métrica.
+
+La opción 2 no se descarta. Se revisa esta decisión cuando haya videos reales con el soporte:
+si el promedio de puntos visibles es de 5 o menos (nariz, codos y muñecas, es decir, casi
+nunca hay piernas), se pasa a la opción 2. La opción 3 se descarta porque afecta la captura
+ocular.
 
 ## Consecuencias
 
-Con la opción 2, `algorithm_version` sube y hay que actualizar `PUNTOS_ACTIVIDAD`, esta
-especificación y los golden de Kotlin. Las cifras de actividad con datos sintéticos no
-son desempeño en personas.
+- **Riesgo aceptado:** si en una captura se ven las piernas y en la siguiente no, el índice no
+  es comparable entre ambas. Por eso la nota de `indice_actividad` y
+  `porcentaje_en_movimiento` dice cuántos puntos se vieron en promedio. `comparar()` todavía
+  no lo revisa solo: quien compare debe mirar esa nota.
+- Front end y Hardware deben mantener el mismo encuadre entre capturas de un paciente.
+- Kotlin debe portar la opción 1 tal como está en `motor/activity.py`.
+- Si se pasa a la opción 2, sube la versión del paquete (`paquete_version`) y hay que actualizar
+  `PUNTOS_ACTIVIDAD`, `docs/metricas.md` y las pruebas. Los valores de antes y después no serían
+  comparables.
+- Los umbrales (0.5 de visibilidad, 3 puntos, 70 % de cuadros) son propuestas sin calibrar. Las
+  cifras de actividad con datos sintéticos no son desempeño en personas.

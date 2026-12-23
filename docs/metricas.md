@@ -1,4 +1,4 @@
-# Especificación de métricas — Alacrán NeuroScan (propuesta v0.1.0)
+# Especificación de métricas — Alacrán NeuroScan (propuesta v0.2.0)
 
 Todo lo de este documento es una **propuesta**: cada umbral es un punto de partida que se
 recalibra con el avatar, el fantoma y los voluntarios. Las métricas sirven para
@@ -111,13 +111,13 @@ Pruebas: `test_dispersion_ocho_direcciones_cerca_de_1`, `test_ida_y_vuelta_axial
 
 ## 6. Motor
 
-Cambios de la versión 0.2 (rama `ia/parche-2-motor`): visibilidad de puntos, suavizado antes
+Cambios de la versión 0.2: visibilidad de puntos, suavizado antes
 de derivar, bloque `toques` del estímulo y estados explícitos. Los valores de umbral son
 **propuestas** a calibrar con voluntarios.
 
 | Métrica | Definición | Prueba |
 |---|---|---|
-| `toques_numero`, `toques_frecuencia`, `toques_intervalo_medio`, `toques_cv_intervalo` | Señal = distancia pulgar (4)-índice (8) / muñeca (0)-base del medio (9). Toque = mínimo local (`motor/picos.py`, equivalente a `find_peaks`) con prominencia ≥ 0.3 × rango 5-95 % y separación ≥ 1/8 s. Se usa la mano con más variación. | `test_cuenta_toques_y_frecuencia` |
+| `toques_numero`, `toques_frecuencia`, `toques_intervalo_medio`, `toques_cv_intervalo` | Señal = distancia pulgar (4)-índice (8) / muñeca (0)-base del medio (9). Toque = mínimo local (`motor/picos.py`, equivalente a `find_peaks`) con prominencia ≥ 0.3 × rango 5-95 % y separación ≥ 1/8 s. Se usa la mano con más variación entre las vistas en ≥ 70 % de los cuadros. | `test_cuenta_toques_y_frecuencia` |
 | `toques_decremento_amplitud` | Recta por mínimos cuadrados de la amplitud de cada ciclo; cambio relativo del primer al último toque. | `test_decremento_de_amplitud` (−50 %) |
 | `indice_actividad` | Mediana en el tiempo de la mediana, entre los puntos **visibles**, de la velocidad / ancho de hombros (11-12). Puntos: nariz, codos, muñecas, rodillas, tobillos. | `test_actividad_*` |
 | `porcentaje_en_movimiento` | % de cuadros con velocidad > 0.5 anchos de hombro/s (umbral propuesto). | `test_actividad_*` |
@@ -139,8 +139,10 @@ datos SINTÉTICOS: una persona quieta con 1 px de temblor del detector daba 51 %
 movimiento" sin suavizar y 0 % suavizada; el movimiento real se conserva. (3) Un cuadro
 cuenta solo con al menos 3 puntos con velocidad; si faltan los hombros o menos del 70 %
 de los cuadros son válidos, `estado = "pose_perdida"` y las dos métricas son `null` con
-`motivo_sin_valor = "POSE_LOST"`. Qué puntos usar con el encuadre real del soporte queda
-como decisión abierta: [`decisiones/0002-pose-puntos-visibles.md`](decisiones/0002-pose-puntos-visibles.md).
+`motivo_sin_valor = "POSE_LOST"`. La nota de
+ambas métricas dice cuántos puntos se vieron en promedio: dos capturas con encuadres distintos no
+son comparables. Por qué se usan solo los visibles y cuándo se revisa:
+[`decisiones/0002-pose-puntos-visibles.md`](decisiones/0002-pose-puntos-visibles.md).
 
 ## 7. Orofacial (exploratorio)
 
