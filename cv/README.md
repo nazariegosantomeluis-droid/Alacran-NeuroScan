@@ -44,6 +44,7 @@ python -m neuroscan_cv.run captura.mp4 --modelo-calidad models/calidad_SINTETICO
 # Evaluación reproducible (escribe runs/<fecha>-<dataset>/)
 python -m neuroscan_cv.evaluate --dataset avatar-sintetico
 python -m neuroscan_cv.evaluate --dataset calidad-sintetico
+python -m neuroscan_cv.evaluate --dataset motor-sintetico
 
 # Artefactos para Android
 python -m neuroscan_cv.export savgol --fs 30 60
@@ -79,7 +80,8 @@ src/neuroscan_cv/
   orofacial/   blendshapes.py (exploratorio)
   quality/     features.py, rules.py, model.py, augment.py
   stats/       bootstrap.py, mdc.py, compare.py
-  data/        catalog.py, splits.py, avatar.py, labelstudio.py, sintetico.py, sintetico_calidad.py
+  data/        catalog.py, splits.py, avatar.py, labelstudio.py, sintetico.py, sintetico_calidad.py,
+               sintetico_motor.py
   pipeline.py  tablas de puntos -> Resultado (lo que se porta a Kotlin)
   schema.py    contrato de salida (Pydantic)
   run.py · evaluate.py · export.py · golden.py

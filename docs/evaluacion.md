@@ -1,7 +1,8 @@
-# Evaluación del módulo ocular y del control de calidad
+# Evaluación del módulo ocular, del motor y del control de calidad
 
 > **DATOS SINTÉTICOS.** Todas las cifras de este documento salen de señales generadas por
-> código (`neuroscan_cv.data.sintetico`, `sintetico_calidad`). Prueban que el código hace
+> código (`neuroscan_cv.data.sintetico`, `sintetico_calidad`,
+> `sintetico_motor`). Prueban que el código hace
 > lo que la especificación dice; **no** son desempeño en personas, fantoma ni pacientes.
 > No deben aparecer en la propuesta como resultados clínicos.
 
@@ -15,6 +16,8 @@ cd cv
 python -m neuroscan_cv.evaluate --dataset avatar-sintetico --n 40 --fps 60 --salida runs
 python -m neuroscan_cv.evaluate --dataset avatar-sintetico --n 40 --fps 30 --salida runs
 python -m neuroscan_cv.evaluate --dataset calidad-sintetico --salida runs
+python -m neuroscan_cv.evaluate --dataset motor-sintetico --n 40 --fps 60 --salida runs
+python -m neuroscan_cv.evaluate --dataset motor-sintetico --n 40 --fps 30 --salida runs
 ```
 
 Cada corrida escribe `config.json`, `resumen.json`, `por_captura.csv` y una figura en
@@ -61,6 +64,56 @@ Dispersión direccional axial (mediana por patrón; 0 = una sola dirección, 1 =
   direcciones al azar; la métrica solo debe leerse cuando hay un número mínimo de
   intrusiones (ver `docs/metricas.md`, sección de decisiones abiertas).
 - AUC = 1.0 es esperable en datos sintéticos con patrones limpios; en datos reales será menor.
+
+## Módulo motor: toques y actividad
+
+Corrida del 2026-12-26, semilla 0, 40 capturas por escenario. La mano mide 100 px y el ancho de
+hombros 120 px; el temblor del detector es de 1 px salvo que se diga otra cosa. Movimientos, ruido
+y pérdidas son **supuestos**. Metas propuestas: estado correcto en todas las capturas; error de 1
+toque o menos en ≥ 90 %; error mediano del decremento ≤ 0.10, del índice ≤ 0.15 anchos de hombro/s
+y del porcentaje ≤ 10 puntos.
+
+**Toques** (error mediano = contados − reales; entre 42 y 44 toques reales en el caso base)
+
+| Escenario | Error 60 c/s | Error 30 c/s | Capturas con error ≤ 1 (60 / 30) | ¿Cumple? |
+|---|---:|---:|---:|---|
+| 3 toques/s, 1 toque/s, 6 toques/s | 0 | 0 | 100 % / 100 % | Sí |
+| Ruido de 3 px | 0 | 0 | 100 % / 100 % | Sí |
+| 10 % de cuadros perdidos | 0 | 0 | 100 % / 100 % | Sí |
+| 30 % de cuadros perdidos | 0 | 0 | 100 % / 98 % | Sí |
+| La amplitud cae 50 % | 0 | 0 | 100 % / 100 % | Sí |
+| La amplitud cae 80 % | −3 | −4 | 0 % / 0 % | **No** |
+| Mano fuera de cuadro 10 % | −3 | −3 | 0 % / 0 % | **No** |
+| Mano fuera de cuadro 25 % | −8 | −9 | 0 % / 0 % | **No** |
+| Mano fuera de cuadro 50 % | — | — | sin valor, `HAND_LOST` | Sí |
+| **Mano quieta** (0 toques reales) | **+86.5** | **+69.5** | 0 % / 0 % | **No** |
+
+**Actividad** (error mediano a 60 / 30 cuadros/s)
+
+| Escenario | Índice | % en movimiento | ¿Cumple? |
+|---|---:|---:|---|
+| Quieto | +0.12 / +0.12 | 0 / 0 | Sí |
+| Quieto, ruido de 3 px | +0.35 / +0.37 | +10 / +14 | **No** |
+| Movimiento a 0.3, 1.0 y 2.0 anchos/s | ≤ 0.02 | entre −6 y 0 | Sí |
+| Activo 30 % del tiempo | +0.14 / +0.15 | −1 / −2 | Sí |
+| Cuerpo completo visible | 0.00 / 0.00 | −4 / −6 | Sí |
+| 20 % de cuadros perdidos | +0.09 / +0.02 | −8 / −7 | Sí |
+| Sin hombros | — | sin valor, `POSE_LOST` | Sí |
+
+Lo que enseña:
+
+- **Defecto abierto: una mano quieta produce toques falsos.** La prominencia mínima es el 30 % del
+  rango de la propia señal, así que sin movimiento el ruido se toma como toques y el estado sale
+  `ok` en vez de `sin_toques`. Pasa igual con 0.5 px de ruido. Hace falta además un mínimo
+  absoluto de apertura; es un umbral nuevo y está pendiente de decidir.
+- **Un decremento muy fuerte se subestima.** Si la amplitud cae 80 %, los últimos toques quedan
+  bajo el 30 % del rango y no se cuentan.
+- **Los toques con la mano fuera de cuadro no se cuentan** y la frecuencia baja, porque la duración
+  sí incluye el hueco. Con más de 30 % fuera ya no se da valor.
+- **`toques_frecuencia` es toques / tiempo entre el primer y el último cuadro con mano**, no la inversa del intervalo medio:
+  incluye las pausas del principio y del final (−0.16 Hz en el caso base de 3 toques/s).
+- **El índice nunca llega a 0 con una persona quieta:** el temblor del detector deja un piso cercano
+  a 0.12 con 1 px y 0.36 con 3 px.
 
 ## Control de calidad de la captura
 

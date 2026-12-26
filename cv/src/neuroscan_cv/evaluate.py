@@ -2,6 +2,7 @@
 
     python -m neuroscan_cv.evaluate --dataset avatar-sintetico [--n 40] [--fps 60]
     python -m neuroscan_cv.evaluate --dataset calidad-sintetico
+    python -m neuroscan_cv.evaluate --dataset motor-sintetico [--n 40] [--fps 60]
     python -m neuroscan_cv.evaluate --dataset avatar --catalogo data/catalogo.parquet
 
 Los conjuntos "-sintetico" usan datos generados por el código (etiquetados como
@@ -23,7 +24,8 @@ import numpy as np
 import pandas as pd
 
 from neuroscan_cv import __version__
-from neuroscan_cv.data import sintetico, sintetico_calidad
+from neuroscan_cv.data import sintetico, sintetico_calidad, sintetico_motor
+from neuroscan_cv.motor import activity, tapping
 from neuroscan_cv.ocular.metrics import dispersion_direccional
 from neuroscan_cv.pipeline import Config, senal_ocular
 from neuroscan_cv.quality.features import NOMBRES
@@ -202,6 +204,189 @@ def evaluar_calidad_sintetico(semilla: int) -> tuple[pd.DataFrame, dict, ModeloC
     return df, resumen, modelo
 
 
+# Escenarios de la evaluación motora: qué cambia respecto al caso base de cada generador.
+ESCENARIOS_TOQUES: dict[str, dict] = {
+    "base (3 toques/s)": {},
+    "lento (1 toque/s)": {"frecuencia_hz": 1.0},
+    "rápido (6 toques/s)": {"frecuencia_hz": 6.0},
+    "ruido 3 px": {"ruido_px": 3.0},
+    "10 % de cuadros perdidos": {"perdidos": 0.1},
+    "30 % de cuadros perdidos": {"perdidos": 0.3},
+    "amplitud cae 50 %": {"decremento": -0.5},
+    "amplitud cae 80 %": {"decremento": -0.8},
+    "mano fuera 10 %": {"fuera": 0.1},
+    "mano fuera 25 %": {"fuera": 0.25},
+    "mano fuera 50 %": {"fuera": 0.5},
+    "mano quieta": {"quieta": True},
+}
+ESCENARIOS_ACTIVIDAD: dict[str, dict] = {
+    "quieto": {},
+    "quieto, ruido 3 px": {"ruido_px": 3.0},
+    "lento (0.3)": {"velocidad": 0.3},
+    "moderado (1.0)": {"velocidad": 1.0},
+    "rápido (2.0)": {"velocidad": 2.0},
+    "activo 30 % del tiempo": {"velocidad": 1.0, "fraccion_activa": 0.3},
+    "cuerpo completo": {"velocidad": 1.0, "piernas": True},
+    "20 % de cuadros perdidos": {"velocidad": 1.0, "perdidos": 0.2},
+    "sin hombros": {"velocidad": 1.0, "hombros_visibles": 0.0},
+}
+# Metas PROPUESTAS, fijadas antes de tener datos reales.
+METAS_MOTOR = {
+    "estado_correcto": 1.0,
+    "capturas_con_error_de_1_toque_o_menos": 0.9,
+    "error_decremento_mediano": 0.1,
+    "error_indice_mediano": 0.15,
+    "error_porcentaje_mediano": 10.0,
+}
+
+
+def emparejar_toques(
+    det: np.ndarray, ver: np.ndarray, tolerancia_s: float = 0.1
+) -> tuple[int, int, int]:
+    """(VP, FP, FN) uno a uno y en orden: un toque verdadero acepta una sola detección."""
+    i = j = vp = 0
+    while i < len(det) and j < len(ver):
+        if abs(det[i] - ver[j]) <= tolerancia_s:
+            vp, i, j = vp + 1, i + 1, j + 1
+        elif det[i] < ver[j]:
+            i += 1
+        else:
+            j += 1
+    return vp, len(det) - vp, len(ver) - vp
+
+
+def _mediana(x: pd.Series) -> float | None:
+    x = x.dropna()
+    return float(x.median()) if len(x) else None
+
+
+def evaluar_motor_sintetico(n: int, fps: float, semilla: int) -> tuple[pd.DataFrame, dict]:
+    """Toques y actividad contra una verdad conocida; ``n`` capturas por escenario."""
+    filas: list[dict] = []
+    for nombre, kw in ESCENARIOS_TOQUES.items():
+        for i in range(n):
+            c = sintetico_motor.generar_toques(semilla + i, fps=fps, **kw)
+            r = tapping.analizar(c.manos)
+            perdida = r.estado == "mano_perdida"
+            vp, fp, fn = emparejar_toques(r.t_toques, c.t_toques)
+            hay = len(c.t_toques) > 1 and not perdida
+            filas.append(
+                {
+                    "tarea": "toques",
+                    "escenario": nombre,
+                    "captura": i,
+                    "estado_real": c.estado,
+                    "estado": r.estado,
+                    "toques_reales": len(c.t_toques),
+                    "toques": np.nan if perdida else r.n_toques,
+                    "error_toques": np.nan if perdida else r.n_toques - len(c.t_toques),
+                    "vp": np.nan if perdida else vp,
+                    "fp": np.nan if perdida else fp,
+                    "fn": np.nan if perdida else fn,
+                    "error_frecuencia_hz": r.frecuencia_hz - 1 / np.mean(np.diff(c.t_toques))
+                    if hay
+                    else np.nan,
+                    "error_decremento": r.decremento_amplitud - c.decremento if hay else np.nan,
+                    "sintetico": True,
+                }
+            )
+    for nombre, kw in ESCENARIOS_ACTIVIDAD.items():
+        for i in range(n):
+            ca = sintetico_motor.generar_actividad(semilla + i, fps=fps, **kw)
+            ra = activity.analizar(ca.cuerpo)
+            filas.append(
+                {
+                    "tarea": "actividad",
+                    "escenario": nombre,
+                    "captura": i,
+                    "estado_real": ca.estado,
+                    "estado": ra.estado,
+                    "error_indice": ra.indice_actividad - ca.indice,
+                    "error_porcentaje": ra.porcentaje_en_movimiento - ca.porcentaje,
+                    "sintetico": True,
+                }
+            )
+    df = pd.DataFrame(filas)
+
+    toques: dict[str, dict] = {}
+    for nombre, g in df[df.tarea == "toques"].groupby("escenario", sort=False):
+        con_valor = g.dropna(subset=["error_toques"])
+        a_un_toque = con_valor.error_toques.abs() <= 1
+        n_vp, n_fp, n_fn = (float(con_valor[c].sum()) for c in ("vp", "fp", "fn"))
+        d: dict = {
+            "estado_correcto": float((g.estado == g.estado_real).mean()),
+            "error_toques_mediano": _mediana(g.error_toques),
+            "capturas_con_error_de_1_toque_o_menos": float(a_un_toque.mean())
+            if len(con_valor)
+            else None,
+            "sensibilidad": n_vp / (n_vp + n_fn) if n_vp + n_fn else None,
+            "precision": n_vp / (n_vp + n_fp) if n_vp + n_fp else None,
+            "error_frecuencia_hz_mediano": _mediana(g.error_frecuencia_hz),
+            "error_decremento_mediano": _mediana(g.error_decremento),
+        }
+        exacto = d["capturas_con_error_de_1_toque_o_menos"]
+        dec = d["error_decremento_mediano"]
+        d["cumple_meta"] = bool(
+            d["estado_correcto"] >= METAS_MOTOR["estado_correcto"]
+            and (exacto is None or exacto >= METAS_MOTOR["capturas_con_error_de_1_toque_o_menos"])
+            and (dec is None or abs(dec) <= METAS_MOTOR["error_decremento_mediano"])
+        )
+        toques[str(nombre)] = d
+    actividad: dict[str, dict] = {}
+    for nombre, g in df[df.tarea == "actividad"].groupby("escenario", sort=False):
+        ei, ep = _mediana(g.error_indice), _mediana(g.error_porcentaje)
+        estado_ok = float((g.estado == g.estado_real).mean())
+        actividad[str(nombre)] = {
+            "estado_correcto": estado_ok,
+            "error_indice_mediano": ei,
+            "error_porcentaje_mediano": ep,
+            "cumple_meta": bool(
+                estado_ok >= METAS_MOTOR["estado_correcto"]
+                and (ei is None or abs(ei) <= METAS_MOTOR["error_indice_mediano"])
+                and (ep is None or abs(ep) <= METAS_MOTOR["error_porcentaje_mediano"])
+            ),
+        }
+    resumen = {
+        "aviso": AVISO_SINTETICO,
+        "capturas_por_escenario": n,
+        "fps": fps,
+        "metas_propuestas": METAS_MOTOR,
+        "toques": toques,
+        "actividad": actividad,
+        "no_cumplen": [
+            f"{tarea}: {k}"
+            for tarea, dd in (("toques", toques), ("actividad", actividad))
+            for k, v in dd.items()
+            if not v["cumple_meta"]
+        ],
+    }
+    return df, resumen
+
+
+def _figura_motor(df: pd.DataFrame, carpeta: Path) -> None:
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        return
+    d = df[(df.tarea == "toques")].dropna(subset=["error_toques"])
+    esc = list(d.escenario.unique())
+    fig, ax = plt.subplots(figsize=(7, 4))
+    for y, e in enumerate(esc):
+        err = d[d.escenario == e].error_toques
+        ax.plot(err, np.full(len(err), y), "o", ms=4, alpha=0.4, color="tab:blue")
+    ax.set_yticks(range(len(esc)), esc)
+    ax.axvline(0, lw=0.8, ls="--")
+    ax.invert_yaxis()
+    ax.set_xlabel("Toques contados - toques reales")
+    ax.set_title("Error de conteo por escenario (SINTÉTICO)")
+    fig.tight_layout()
+    fig.savefig(carpeta / "error_toques.png", dpi=120)
+    plt.close(fig)
+
+
 def _figura_calidad(df: pd.DataFrame, carpeta: Path) -> None:
     try:
         import matplotlib
@@ -249,6 +434,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=[
             "avatar-sintetico",
             "calidad-sintetico",
+            "motor-sintetico",
             "avatar",
             "fantoma",
             "voluntarios",
@@ -256,9 +442,11 @@ def main(argv: list[str] | None = None) -> int:
         ],
     )
     p.add_argument("--catalogo", default="data/catalogo.parquet")
-    p.add_argument("--n", type=int, default=40)
+    p.add_argument(
+        "--n", type=int, default=40, help="Clips (avatar) o capturas por escenario (motor)"
+    )
     p.add_argument("--fps", type=float, default=60.0)
-    p.add_argument("--ruido", type=float, default=0.3)
+    p.add_argument("--ruido", type=float, default=0.3, help="Grados; solo avatar-sintetico")
     p.add_argument("--semilla", type=int, default=0)
     p.add_argument("--salida", default="runs")
     a = p.parse_args(argv)
@@ -267,7 +455,7 @@ def main(argv: list[str] | None = None) -> int:
         if not Path(a.catalogo).exists():
             print(
                 f"Todavía no hay datos reales: falta {a.catalogo}. Para probar el código usa "
-                "--dataset avatar-sintetico o calidad-sintetico.",
+                "--dataset avatar-sintetico, calidad-sintetico o motor-sintetico.",
                 file=sys.stderr,
             )
             return 3
@@ -284,6 +472,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.dataset == "avatar-sintetico":
         df, resumen = evaluar_avatar_sintetico(a.n, a.fps, a.semilla, a.ruido)
         _figura_dispersion(df, carpeta)
+    elif a.dataset == "motor-sintetico":
+        df, resumen = evaluar_motor_sintetico(a.n, a.fps, a.semilla)
+        _figura_motor(df, carpeta)
     else:
         df, resumen, modelo = evaluar_calidad_sintetico(a.semilla)
         modelo.guardar(carpeta / "modelo_calidad_SINTETICO.json")
