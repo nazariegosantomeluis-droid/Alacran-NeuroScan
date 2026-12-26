@@ -24,7 +24,7 @@ Cambios respecto a la primera versión (ver ``docs/decisiones/0002-pose-puntos-v
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -32,6 +32,18 @@ from neuroscan_cv.landmarks.tabla import TablaPuntos
 from neuroscan_cv.ocular.filters import savgol
 
 PUNTOS_ACTIVIDAD = (0, 13, 14, 15, 16, 25, 26, 27, 28)
+# Nombres estables para el JSON, en el mismo orden (izquierda y derecha del paciente).
+NOMBRES_PUNTOS = (
+    "nariz",
+    "codo_izq",
+    "codo_der",
+    "muneca_izq",
+    "muneca_der",
+    "rodilla_izq",
+    "rodilla_der",
+    "tobillo_izq",
+    "tobillo_der",
+)
 HOMBRO_IZQ, HOMBRO_DER = 11, 12
 
 # Propuestas de partida, a calibrar con video de una persona quieta.
@@ -49,6 +61,8 @@ class ResultadoActividad:
     estado: str = "ok"  # "ok" | "pose_perdida"
     pct_cuadros_validos: float = float("nan")
     n_puntos_medio: float = float("nan")  # puntos usados por cuadro válido, en promedio
+    # fracción de los cuadros válidos en que se usó cada punto; suma = n_puntos_medio
+    cobertura_puntos: dict[str, float] = field(default_factory=dict)
 
 
 def _perdida(n: int, pct: float = float("nan")) -> ResultadoActividad:
@@ -92,7 +106,8 @@ def analizar(
 
     d = np.linalg.norm(np.diff(ps, axis=0), axis=2)  # (N-1, P): NaN si falta un extremo
     vel = d / dt[:, None] / escala
-    n_ok = np.isfinite(vel).sum(axis=1)
+    con_vel = np.isfinite(vel)
+    n_ok = con_vel.sum(axis=1)
     suficiente = n_ok >= min_puntos
     v_cuadro = np.full(n - 1, np.nan)
     if suficiente.any():
@@ -110,4 +125,8 @@ def analizar(
         estado="ok",
         pct_cuadros_validos=pct,
         n_puntos_medio=float(n_ok[suficiente].mean()),
+        cobertura_puntos={
+            nombre: float(f)
+            for nombre, f in zip(NOMBRES_PUNTOS, con_vel[suficiente].mean(axis=0), strict=True)
+        },
     )

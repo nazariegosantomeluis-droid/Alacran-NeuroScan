@@ -70,6 +70,8 @@ Python es la referencia; estos cambios de comportamiento todavía **no** están 
 - Toques: solo el bloque `toques` y estados `ok` / `sin_toques` / `mano_perdida`. La mano se elige entre
   las vistas en al menos 70 % de los cuadros.
 - `procesar()` no calcula métricas si la captura no es válida.
+- `Metrica.cobertura_puntos` en las métricas de actividad, y `comparar()` con el encuadre: `Comparar.kt` hoy no
+  recibe la cobertura ni las unidades, así que **no debe usarse para actividad** hasta portarlo.
 - Brillo, contraste y nitidez de la zona de ojos (`quality/features.py`): luma BT.601 (en Android, el plano Y)
   y laplaciano de 4 vecinos con el píxel de la orilla repetido, sin SciPy. La nitidez se mide tras llevar
   el recorte a 64 px de ancho por promedio de área (`reducir_a_ancho`).

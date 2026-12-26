@@ -209,7 +209,14 @@ AUC, se queda la logística porque se porta a Kotlin con un JSON. Pruebas: `test
 - CCI: (2,1) acuerdo absoluto por defecto (guía); (3,1) y (1,1) disponibles. Verificado
   con los datos de Shrout y Fleiss 1979: 0.17 / 0.29 / 0.71.
 - `SEM = DE·√(1−CCI)`; `CMD95 = 1.96·√2·SEM` (Weir 2005). Se guardan en `models/cmd.json`.
-- `comparar(a, b, cmd)`: "no comparable" si alguna captura no es válida, falta el valor o
+- **Encuadre (solo actividad).** `Metrica.cobertura_puntos` guarda, por punto, la fracción de los
+  cuadros usados en que se vio; la suma es el número medio de puntos. La diferencia entre dos
+  capturas es `Σ |fracción_A − fracción_B|`. Si pasa de 1.0 (el equivalente a un punto, propuesta
+  sin calibrar) el motivo es "encuadre distinto"; si alguna no trae el dato (esquema anterior a
+  0.3.0), "encuadre desconocido". Se compara punto por punto porque ver brazos o ver piernas puede
+  dar el mismo total. Pruebas: `test_actividad_no_se_compara_si_cambia_el_encuadre`,
+  `test_mismo_movimiento_con_otro_encuadre_no_es_comparable`.
+- `comparar(a, b, cmd)`: "no comparable" si alguna captura no es válida, falta el valor, cambia el encuadre o
   cambian las unidades; "sin cambio detectable" si `|b−a| < CMD`; si no, "aumentó" o
   "disminuyó" con la magnitud. Pruebas: `test_stats.py`, `test_dos_capturas_identicas_con_ruido_sin_cambio`.
 

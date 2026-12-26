@@ -452,6 +452,7 @@ def metricas_motoras(
                     unidad=unidad,
                     nota=nota_pose,
                     motivo_sin_valor="POSE_LOST" if perdida else None,
+                    cobertura_puntos=None if perdida else a.cobertura_puntos,
                 )
             )
     return out

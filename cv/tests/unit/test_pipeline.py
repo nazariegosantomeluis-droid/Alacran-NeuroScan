@@ -7,7 +7,7 @@ import pytest
 from neuroscan_cv.data import sintetico
 from neuroscan_cv.landmarks.tabla import TablaPuntos
 from neuroscan_cv.pipeline import Config, metricas_motoras, procesar
-from neuroscan_cv.schema import Resultado
+from neuroscan_cv.schema import Calidad, Resultado
 from neuroscan_cv.stats.compare import comparar
 
 CFG = Config(n_bootstrap=100)
@@ -181,6 +181,40 @@ def test_actividad_informa_cuantos_puntos_se_vieron():
     )
     for m in metricas_motoras(None, cuerpo, CFG):
         assert m.valor == 0.0 and "5.0 de 9" in (m.nota or "")
+
+
+def test_mismo_movimiento_con_otro_encuadre_no_es_comparable():
+    """El riesgo de la decisión 0002, de punta a punta: solo se mueven los brazos."""
+    n, fs = 300, 30.0
+    t = np.arange(n) / fs
+    p = np.zeros((n, 1, 33, 3))
+    p[:, 0, 12, 0] = 100.0  # hombros a 100 px
+    for k in (13, 14, 15, 16):
+        p[:, 0, k, 0] = 100.0 * t  # 1 ancho de hombros por segundo
+
+    def captura(ocultos):
+        vis = np.ones((n, 1, 33))
+        vis[:, 0, ocultos] = 0.05
+        cuerpo = TablaPuntos("cuerpo", t, p, np.ones((n, 1), bool), 640, 480, visibilidad=vis)
+        return Resultado(
+            paquete_version="t",
+            captura_id="c",
+            duracion_s=10,
+            fps_medido=fs,
+            calidad=Calidad(valida=True),
+            metricas=metricas_motoras(None, cuerpo, CFG),
+        )
+
+    sin_piernas, completo = captura([25, 26, 27, 28]), captura([])
+    a, b = (r.metrica("indice_actividad") for r in (sin_piernas, completo))
+    assert a.valor == pytest.approx(1.0, abs=0.01) and b.valor == pytest.approx(0.0, abs=0.01)
+    assert a.cobertura_puntos is not None and sum(a.cobertura_puntos.values()) == pytest.approx(5)
+    assert a.cobertura_puntos["rodilla_izq"] == 0.0 and a.cobertura_puntos["nariz"] == 1.0
+    cmd = {"indice_actividad": 0.2, "porcentaje_en_movimiento": 5.0}
+    assert {c.motivo for c in comparar(sin_piernas, completo, cmd)} == {"encuadre distinto"}
+    assert {c.veredicto for c in comparar(completo, completo, cmd)} == {"sin cambio detectable"}
+    # el JSON conserva la cobertura
+    assert Resultado.model_validate_json(completo.model_dump_json()) == completo
 
 
 def test_resultado_con_motora_perdida_sigue_validando_y_serializa():
