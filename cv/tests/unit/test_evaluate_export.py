@@ -62,7 +62,13 @@ def test_evaluate_motor_sintetico_escribe_todo(tmp_path):
         k for d in (r["toques"], r["actividad"]) for k, v in d.items() if not v["cumple_meta"]
     ]
     assert len(fallan) == len(r["no_cumplen"])
-    for k in ("base (3 toques/s)", "lento (1 toque/s)", "rápido (6 toques/s)", "mano fuera 50 %"):
+    for k in (
+        "base (3 toques/s)",
+        "lento (1 toque/s)",
+        "rápido (6 toques/s)",
+        "mano fuera 50 %",
+        "mano quieta",
+    ):
         assert r["toques"][k]["cumple_meta"], k
     for k in ("quieto", "moderado (1.0)", "rápido (2.0)", "sin hombros"):
         assert r["actividad"][k]["cumple_meta"], k

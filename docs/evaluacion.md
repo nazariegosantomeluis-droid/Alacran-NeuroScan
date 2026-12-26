@@ -86,7 +86,8 @@ y del porcentaje ≤ 10 puntos.
 | Mano fuera de cuadro 10 % | −3 | −3 | 0 % / 0 % | **No** |
 | Mano fuera de cuadro 25 % | −8 | −9 | 0 % / 0 % | **No** |
 | Mano fuera de cuadro 50 % | — | — | sin valor, `HAND_LOST` | Sí |
-| **Mano quieta** (0 toques reales) | **+86.5** | **+69.5** | 0 % / 0 % | **No** |
+| Mano quieta (0 toques reales) | 0 | 0 | 100 % / 100 % | Sí |
+| Mano quieta, ruido de 3 px | +14 | +6 | 0 % / 0 % | **No** |
 
 **Actividad** (error mediano a 60 / 30 cuadros/s)
 
@@ -102,10 +103,11 @@ y del porcentaje ≤ 10 puntos.
 
 Lo que enseña:
 
-- **Defecto abierto: una mano quieta produce toques falsos.** La prominencia mínima es el 30 % del
-  rango de la propia señal, así que sin movimiento el ruido se toma como toques y el estado sale
-  `ok` en vez de `sin_toques`. Pasa igual con 0.5 px de ruido. Hace falta además un mínimo
-  absoluto de apertura; es un umbral nuevo y está pendiente de decidir.
+- **Una mano quieta ya no produce toques falsos con ruido normal.** Antes la prominencia mínima era
+  solo relativa a la propia señal y el temblor se contaba como toques (+86.5 y +69.5). Desde el
+  2026-12-26 se exige también una apertura de 0.2 largos de palma, **propuesta sin calibrar**. Con
+  2 px de ruido aún aparecen 1 o 2 toques falsos en algunas capturas, y con 3 px quedan de 4 a 19.
+  A cambio, los toques reales de menos de 0.2 no se cuentan.
 - **Un decremento muy fuerte se subestima.** Si la amplitud cae 80 %, los últimos toques quedan
   bajo el 30 % del rango y no se cuentan.
 - **Los toques con la mano fuera de cuadro no se cuentan** y la frecuencia baja, porque la duración

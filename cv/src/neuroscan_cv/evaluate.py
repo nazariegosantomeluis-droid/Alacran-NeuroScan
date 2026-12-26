@@ -218,6 +218,7 @@ ESCENARIOS_TOQUES: dict[str, dict] = {
     "mano fuera 25 %": {"fuera": 0.25},
     "mano fuera 50 %": {"fuera": 0.5},
     "mano quieta": {"quieta": True},
+    "mano quieta, ruido 3 px": {"quieta": True, "ruido_px": 3.0},
 }
 ESCENARIOS_ACTIVIDAD: dict[str, dict] = {
     "quieto": {},

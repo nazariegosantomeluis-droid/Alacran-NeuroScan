@@ -68,7 +68,7 @@ Python es la referencia; estos cambios de comportamiento todavía **no** están 
   separación por altura, prominencia). Es lo que usa el conteo de toques.
 - Actividad: puntos con visibilidad ≥ 0.5, suavizado Savitzky-Golay (ventana 0.2 s) y mínimo de 3 puntos.
 - Toques: solo el bloque `toques` y estados `ok` / `sin_toques` / `mano_perdida`. La mano se elige entre
-  las vistas en al menos 70 % de los cuadros.
+  las vistas en al menos 70 % de los cuadros. Prominencia mínima: la mayor entre 0.3 × rango 5-95 % y 0.2.
 - `procesar()` no calcula métricas si la captura no es válida.
 - `Metrica.cobertura_puntos` en las métricas de actividad, y `comparar()` con el encuadre: `Comparar.kt` hoy no
   recibe la cobertura ni las unidades, así que **no debe usarse para actividad** hasta portarlo.

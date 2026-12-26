@@ -117,7 +117,7 @@ de derivar, bloque `toques` del estímulo y estados explícitos. Los valores de 
 
 | Métrica | Definición | Prueba |
 |---|---|---|
-| `toques_numero`, `toques_frecuencia`, `toques_intervalo_medio`, `toques_cv_intervalo` | Señal = distancia pulgar (4)-índice (8) / muñeca (0)-base del medio (9). Toque = mínimo local (`motor/picos.py`, equivalente a `find_peaks`) con prominencia ≥ 0.3 × rango 5-95 % y separación ≥ 1/8 s. Se usa la mano con más variación entre las vistas en ≥ 70 % de los cuadros. | `test_cuenta_toques_y_frecuencia` |
+| `toques_numero`, `toques_frecuencia`, `toques_intervalo_medio`, `toques_cv_intervalo` | Señal = distancia pulgar (4)-índice (8) / muñeca (0)-base del medio (9). Toque = mínimo local (`motor/picos.py`, equivalente a `find_peaks`) con prominencia ≥ 0.3 × rango 5-95 % **y** ≥ 0.2 largos de palma (propuesta sin calibrar), y separación ≥ 1/8 s. Se usa la mano con más variación entre las vistas en ≥ 70 % de los cuadros. | `test_cuenta_toques_y_frecuencia`, `test_mano_quieta_con_temblor_no_cuenta_toques` |
 | `toques_decremento_amplitud` | Recta por mínimos cuadrados de la amplitud de cada ciclo; cambio relativo del primer al último toque. | `test_decremento_de_amplitud` (−50 %) |
 | `indice_actividad` | Mediana en el tiempo de la mediana, entre los puntos **visibles**, de la velocidad / ancho de hombros (11-12). Puntos: nariz, codos, muñecas, rodillas, tobillos. | `test_actividad_*` |
 | `porcentaje_en_movimiento` | % de cuadros con velocidad > 0.5 anchos de hombro/s (umbral propuesto). | `test_actividad_*` |
@@ -129,7 +129,7 @@ analiza toda la captura y la nota de la métrica lo avisa. Estados:
 | Estado | Significa | Valor de `toques_numero` |
 |---|---|---|
 | `ok` | Se detectaron toques | el conteo |
-| `sin_toques` | La mano se vio bien y no hubo toques | `0` (resultado real) |
+| `sin_toques` | La mano se vio bien y no hubo toques de al menos 0.2 largos de palma | `0` (resultado real) |
 | `mano_perdida` | Mano detectada en < 70 % de los cuadros del bloque, o < 1 s útil | `null`, con `motivo_sin_valor = "HAND_LOST"` |
 
 **Actividad: filtros.** (1) Solo cuentan los puntos con `visibilidad ≥ 0.5` (MediaPipe
