@@ -5,7 +5,7 @@ video de 90 s del teléfono y devuelve un JSON con métricas oculares, motoras, 
 de calidad. Las métricas oculares llevan intervalo de confianza. Sirve para **seguimiento longitudinal
 dentro del mismo paciente**. No diagnostica ni clasifica la gravedad.
 
-> Estado: código completo y probado con **datos sintéticos**. Todavía no hay clips del
+> Estado: versión 0.3.0 (ver [`CHANGELOG.md`](CHANGELOG.md)), código completo y probado con **datos sintéticos**. Todavía no hay clips del
 > avatar, del fantoma ni de voluntarios; ninguna cifra de este repositorio es desempeño real.
 
 ## Instalación (Python 3.11, la versión que usa CI)
@@ -85,8 +85,7 @@ src/neuroscan_cv/
   quality/     features.py, rules.py, model.py, augment.py
   stats/       bootstrap.py, mdc.py, compare.py
   data/        catalog.py, splits.py, avatar.py, labelstudio.py, sintetico.py, sintetico_calidad.py,
-               sintetico_capturas.py,
-               sintetico_motor.py
+               sintetico_capturas.py, sintetico_motor.py
   pipeline.py  tablas de puntos -> Resultado (lo que se porta a Kotlin)
   schema.py    contrato de salida (Pydantic)
   run.py · evaluate.py · minimos.py · export.py · golden.py · casos.py
@@ -94,7 +93,8 @@ evaluacion_minimos.json   límites que no deben empeorar (los usa CI)
 tests/unit · tests/golden · tests/integration
 models/        .task de MediaPipe con hash, savgol.json, calidad_SINTETICO.json,
                calidad_reglas.json (umbrales compartidos con Kotlin)
-scripts/       descargar_modelos.py, generar_golden.py, exportar_paridad_kotlin.py
+scripts/       descargar_modelos.py, generar_golden.py, exportar_paridad_kotlin.py,
+               exportar_casos_kotlin.py
 ```
 
 Especificación de cada métrica, umbrales y fuentes: [`../docs/metricas.md`](../docs/metricas.md).

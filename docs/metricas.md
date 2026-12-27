@@ -1,4 +1,4 @@
-# Especificación de métricas — Alacrán NeuroScan (propuesta v0.2.0)
+# Especificación de métricas — Alacrán NeuroScan (propuesta v0.3.0)
 
 Todo lo de este documento es una **propuesta**: cada umbral es un punto de partida que se
 recalibra con el avatar, el fantoma y los voluntarios. Las métricas sirven para
@@ -111,7 +111,7 @@ Pruebas: `test_dispersion_ocho_direcciones_cerca_de_1`, `test_ida_y_vuelta_axial
 
 ## 6. Motor
 
-Cambios de la versión 0.2: visibilidad de puntos, suavizado antes
+Cambios desde la versión 0.2: visibilidad de puntos, suavizado antes
 de derivar, bloque `toques` del estímulo y estados explícitos. Los valores de umbral son
 **propuestas** a calibrar con voluntarios.
 

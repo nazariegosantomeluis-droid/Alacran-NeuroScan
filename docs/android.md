@@ -64,8 +64,22 @@ debe pasar cuando se porte el motor. Hoy `CasosTest` solo las lee y comprueba el
 - **`comparaciones.json`:** pares de casos con el veredicto de `comparar()`. Sus CMD son inventados.
 - Para regenerarlos después de cambiar una definición: `python scripts/exportar_casos_kotlin.py` (desde `cv/`).
 
+## Versión congelada
+
+La Fase 3 porta **`neuroscan_cv` 0.3.0**. Desde aquí, Python solo cambia definiciones, umbrales o esquema si
+hay un error, y el mismo cambio debe:
+
+1. subir la versión en `cv/pyproject.toml` y `cv/src/neuroscan_cv/__init__.py`, y anotarlo en `cv/CHANGELOG.md`;
+2. actualizar `docs/metricas.md`;
+3. regenerar los golden, la paridad y los casos completos;
+4. avisar a quien esté portando.
+
+Si alguien cambia un número sin querer, fallan los golden, los casos completos o `minimos`.
+
 ## Qué falta (propuesta de orden)
 
+0. **Portar a `cv-core` lo que falta del motor** (lista al final de este documento) hasta que los 10 casos
+   completos den lo mismo que Python.
 1. **App Android** (módulo `app`): CameraX a 60 cuadros/s cuando el equipo lo permita,
    MediaPipe Tasks para Android (`com.google.mediapipe:tasks-vision`) en modo VIDEO con los
    mismos `.task` y hashes de `cv/models/VERSIONS.md`.
@@ -87,7 +101,7 @@ debe pasar cuando se porte el motor. Hoy `CasosTest` solo las lee y comprueba el
 - El modelo de calidad incluido es **SINTÉTICO**: hay que reemplazarlo por uno entrenado con
   capturas reales antes de cualquier piloto.
 
-## Cambios de la Fase 1 que hay que portar a Kotlin
+## Cambios de las Fases 1 y 2 que hay que portar a Kotlin
 
 Python es la referencia; estos cambios de comportamiento todavía **no** están en `cv-core`:
 

@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from neuroscan_cv import casos
+from neuroscan_cv import __version__, casos
 from neuroscan_cv.evaluate import RUTA_MODELO_CALIDAD
 from neuroscan_cv.quality.model import ModeloCalidad
 from neuroscan_cv.schema import Resultado
@@ -110,3 +110,12 @@ def test_la_tabla_de_remuestreos_reproduce_los_intervalos(n):
         _, lo, hi = ic_bootstrap(list(x[:k]), np.mean, n_remuestreos=n)
         medias = [np.mean(x[sel]) for sel in tabla[str(k)][:n]]
         np.testing.assert_allclose([lo, hi], np.quantile(medias, [0.025, 0.975]), rtol=1e-12)
+
+
+def test_version_congelada():
+    """La versión del paquete, la del proyecto y la de los casos exportados son la misma."""
+    proyecto = (Path(__file__).resolve().parents[2] / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'\nversion = "{__version__}"\n' in proyecto
+    for n in INDICE:
+        v = casos.leer_gz(DATOS / f"{n}.json.gz")["esperado"]["paquete_version"]
+        assert v == __version__, f"{n}: corre scripts/exportar_casos_kotlin.py"

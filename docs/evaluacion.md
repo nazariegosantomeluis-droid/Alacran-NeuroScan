@@ -6,7 +6,7 @@
 > lo que la especificación dice; **no** son desempeño en personas, fantoma ni pacientes.
 > No deben aparecer en la propuesta como resultados clínicos.
 
-Fecha de corrida: 2026-12-09. Semilla 0, ruido de mirada 0.3°, 40 clips por corrida
+Fecha de corrida: 2026-12-09 (módulo ocular; repetida el 2026-12-27 con la versión 0.3.0 y las mismas cifras). Semilla 0, ruido de mirada 0.3°, 40 clips por corrida
 (10 por patrón: fijación, nistagmo, opsoclono, SWJ).
 
 ## Cómo reproducir

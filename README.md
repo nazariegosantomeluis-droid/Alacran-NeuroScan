@@ -2,7 +2,7 @@
 
 Alacrán NeuroScan es un examen neurodigital offline de 90 segundos, hecho con un teléfono o tableta, que convierte los signos neurotóxicos visibles de la picadura de alacrán Centruroides en una tendencia objetiva dentro del mismo paciente. **No diagnostica ni clasifica la gravedad**: compara al paciente consigo mismo a lo largo del tiempo.
 
-> Estado (2026-12-22): **Fase 1 completa** (motor y calidad en Python), probada con **datos sintéticos**. Ninguna cifra de este repositorio es desempeño en personas y los umbrales son propuestas sin calibrar. Falta portar parte del motor a Kotlin ([`docs/android.md`](docs/android.md)) y la app todavía no existe.
+> Estado (2026-12-27): **Fase 2 completa** (motor de referencia en Python, versión 0.3.0), probada con **datos sintéticos**. Ninguna cifra de este repositorio es desempeño en personas y los umbrales son propuestas sin calibrar. Sigue la Fase 3: portar a Kotlin lo que falta del motor ([`docs/android.md`](docs/android.md)) y la app todavía no existe. Cambios por versión: [`cv/CHANGELOG.md`](cv/CHANGELOG.md).
 
 ## Estructura (propuesta)
 

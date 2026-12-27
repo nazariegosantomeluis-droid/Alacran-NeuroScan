@@ -42,6 +42,7 @@ alacran-neuroscan/
 │   │   └── README.md
 │   ├── scripts/
 │   │   ├── descargar_modelos.py
+│   │   ├── exportar_casos_kotlin.py
 │   │   ├── exportar_paridad_kotlin.py
 │   │   └── generar_golden.py
 │   ├── src/
@@ -55,7 +56,9 @@ alacran-neuroscan/
 │   │   ├── unit/
 │   │   │   └── … (pruebas unitarias)
 │   │   └── conftest.py
+│   ├── CHANGELOG.md
 │   ├── README.md
+│   ├── evaluacion_minimos.json
 │   └── pyproject.toml
 ├── docs/
 │   ├── clinico/
@@ -108,8 +111,8 @@ alacran-neuroscan/
 
 | Carpeta | Responsable (propuesta) | Qué va dentro | Estado hoy |
 |---|---|---|---|
-| `cv/` | Líder/IA | Motor de referencia en Python: lee el video, corre MediaPipe y calcula métricas oculares, motoras, orofaciales y de calidad (las oculares, con intervalo de confianza). | Código y 212 pruebas |
-| `android/cv-core/` | Líder/IA | La parte ya portada a Kotlin para el teléfono; una prueba de paridad obliga a que dé lo mismo que Python. | Código y 11 pruebas |
+| `cv/` | Líder/IA | Motor de referencia en Python: lee el video, corre MediaPipe y calcula métricas oculares, motoras, orofaciales y de calidad (las oculares, con intervalo de confianza). | Código (0.3.0) y 267 pruebas |
+| `android/cv-core/` | Líder/IA | La parte ya portada a Kotlin para el teléfono; una prueba de paridad obliga a que dé lo mismo que Python. | Código y 13 pruebas |
 | `android/app/` | Front end | La app: pantallas, cámara, reproducción del examen. | Vacía, con README |
 | `android/almacenamiento/` | Back end y datos | Guardado local cifrado en el teléfono y exportación anónima. | Vacía, con README |
 | `estimulos/` | Líder/IA con Diseño UX/UI | Protocolo del examen de 90 s en JSON: lo dibuja la app y lo usa `cv/` para medir errores. Es el contrato entre los dos. | Vacía, con README |
