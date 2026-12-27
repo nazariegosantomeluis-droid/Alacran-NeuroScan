@@ -1,4 +1,7 @@
-"""Tabla SINTÉTICA de características de calidad para ejercitar el entrenamiento.
+"""Tabla SINTÉTICA de características de calidad para pruebas rápidas del código.
+
+Ya NO entrena el modelo incluido: desde diciembre de 2026 ese modelo usa las capturas
+simuladas de ``sintetico_capturas``, cuyas características mide el código de la app.
 
 NO son datos reales: las distribuciones son supuestas (capturas buenas alrededor de
 valores típicos; cada captura mala degrada 1 o 2 características). Sirven para probar

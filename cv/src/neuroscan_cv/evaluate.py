@@ -22,14 +22,16 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import roc_auc_score
 
 from neuroscan_cv import __version__
-from neuroscan_cv.data import sintetico, sintetico_calidad, sintetico_motor
+from neuroscan_cv.data import sintetico, sintetico_capturas, sintetico_motor
 from neuroscan_cv.motor import activity, tapping
 from neuroscan_cv.ocular.metrics import dispersion_direccional
 from neuroscan_cv.pipeline import Config, senal_ocular
 from neuroscan_cv.quality.features import NOMBRES
 from neuroscan_cv.quality.model import ModeloCalidad, auc_lightgbm_cv, entrenar
+from neuroscan_cv.quality.rules import evaluar as evaluar_reglas
 
 AVISO_SINTETICO = "DATOS SINTÉTICOS: estas cifras prueban el código, no el desempeño real."
 
@@ -182,18 +184,101 @@ def evaluar_avatar_sintetico(
     return df, resumen
 
 
-def evaluar_calidad_sintetico(semilla: int) -> tuple[pd.DataFrame, dict, ModeloCalidad]:
-    df = sintetico_calidad.generar(semilla=semilla)
-    X = df[list(NOMBRES)].to_numpy(float)
-    y = df.valida.to_numpy(int)
+# Nitidez de la foto pública de prueba a 164 px entre ojos: más que cualquier captura simulada.
+NITIDEZ_FOTO = 1232.0
+DEFECTOS_DE_IMAGEN = ("oscuro", "contraluz", "desenfoque", "movimiento")
+
+
+def entrenar_calidad_sintetico(
+    semilla: int, n_personas: int = 40
+) -> tuple[pd.DataFrame, ModeloCalidad]:
+    """Entrena con capturas simuladas cuyas características mide el código de la app."""
+    df = sintetico_capturas.generar(n_personas=n_personas, semilla=semilla)
     modelo = entrenar(
-        X, y, df.persona.to_numpy(), list(NOMBRES), semilla=semilla, datos="sintetico"
+        df[list(NOMBRES)].to_numpy(float),
+        df.valida.to_numpy(int),
+        df.persona.to_numpy(),
+        list(NOMBRES),
+        semilla=semilla,
+        datos="sintetico",
     )
-    p = modelo.probabilidad_valida(X)
-    df = df.assign(p_valida=p, predicha_valida=p >= modelo.umbral)
-    resumen = {"aviso": AVISO_SINTETICO, "logistica": modelo.metricas_cv, "umbral": modelo.umbral}
+    return df, modelo
+
+
+def _tasas(acepta: np.ndarray, valida: np.ndarray) -> dict[str, float | None]:
+    return {
+        "rechaza_malas": float((~acepta[~valida]).mean()) if (~valida).any() else None,
+        "rechaza_buenas": float((~acepta[valida]).mean()) if valida.any() else None,
+    }
+
+
+def evaluar_calidad_sintetico(
+    semilla: int, n_personas: int = 40
+) -> tuple[pd.DataFrame, dict, ModeloCalidad]:
+    """Entrena y prueba con personas simuladas que no participaron en el entrenamiento."""
+    ent, modelo = entrenar_calidad_sintetico(semilla, n_personas)
+    X = ent[list(NOMBRES)].to_numpy(float)
+    y = ent.valida.to_numpy(int)
+    df = sintetico_capturas.generar(n_personas=max(n_personas * 3 // 4, 3), semilla=semilla + 1)
+    Xp, valida = df[list(NOMBRES)].to_numpy(float), df.valida.to_numpy(bool)
+
+    def acepta_modelo(A: np.ndarray) -> np.ndarray:
+        return modelo.probabilidad_valida(A) >= modelo.umbral
+
+    def acepta_reglas(d: pd.DataFrame) -> np.ndarray:
+        return np.array([evaluar_reglas(f).valida for f in d[list(NOMBRES)].to_dict("records")])
+
+    p = modelo.probabilidad_valida(Xp)
+    decide = {"modelo": acepta_modelo(Xp), "reglas": acepta_reglas(df)}
+    decide["modelo_y_reglas"] = decide["modelo"] & decide["reglas"]
+    df = df.assign(p_valida=p, predicha_valida=decide["modelo"], reglas_valida=decide["reglas"])
+    piel = np.digitize(df.piel_luma, np.quantile(df.piel_luma, [1 / 3, 2 / 3]))
+    nitida = Xp.copy()
+    nitida[:, NOMBRES.index("nitidez_ojos")] = NITIDEZ_FOTO
+    por_defecto = {}
+    for k in sintetico_capturas.DEGRADACIONES:
+        solo = (df.motivo == k).to_numpy()
+        if not solo.any():
+            continue
+        por_defecto[k] = {"n": int(solo.sum())} | {
+            f"rechaza_{q}": float((~a[solo]).mean()) for q, a in decide.items()
+        }
+        if k not in DEFECTOS_DE_IMAGEN:
+            por_defecto[k]["rechaza_modelo_con_imagen_muy_nitida"] = float(
+                (~acepta_modelo(nitida[solo])).mean()
+            )
+    no_cubiertos = {}
+    for k in sintetico_capturas.NO_CUBIERTOS:
+        d = sintetico_capturas.generar(
+            max(n_personas // 4, 2), 4, 1.0, semilla=semilla + 2, solo_defecto=k
+        )
+        no_cubiertos[k] = {
+            "n": len(d),
+            "rechaza_modelo": float((~acepta_modelo(d[list(NOMBRES)].to_numpy(float))).mean()),
+            "rechaza_reglas": float((~acepta_reglas(d)).mean()),
+        }
+    resumen = {
+        "aviso": AVISO_SINTETICO,
+        "logistica": modelo.metricas_cv,
+        "umbral": modelo.umbral,
+        "prueba_personas_nuevas": {
+            "n": len(df),
+            "n_personas": int(df.persona.nunique()),
+            "auc_roc": float(roc_auc_score(valida, p)),
+            **{q: _tasas(a, valida) for q, a in decide.items()},
+        },
+        "por_defecto": por_defecto,
+        "rechazo_de_buenas_por_tono_de_piel": {
+            nombre: {
+                q: _tasas(a[piel == i], valida[piel == i])["rechaza_buenas"]
+                for q, a in decide.items()
+            }
+            for i, nombre in enumerate(("oscura", "media", "clara"))
+        },
+        "defectos_no_cubiertos": no_cubiertos,
+    }
     try:
-        auc_lgb = auc_lightgbm_cv(X, y, df.persona.to_numpy(), semilla=semilla)
+        auc_lgb = auc_lightgbm_cv(X, y, ent.persona.to_numpy(), semilla=semilla)
         resumen["lightgbm_auc_oof"] = auc_lgb
         resumen["eleccion"] = (
             "logistica" if modelo.metricas_cv["auc_roc_oof"] >= auc_lgb - 0.02 else "lightgbm"
@@ -444,7 +529,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--catalogo", default="data/catalogo.parquet")
     p.add_argument(
-        "--n", type=int, default=40, help="Clips (avatar) o capturas por escenario (motor)"
+        "--n",
+        type=int,
+        default=40,
+        help="Clips (avatar), capturas por escenario (motor) o personas (calidad)",
     )
     p.add_argument("--fps", type=float, default=60.0)
     p.add_argument("--ruido", type=float, default=0.3, help="Grados; solo avatar-sintetico")
@@ -477,7 +565,7 @@ def main(argv: list[str] | None = None) -> int:
         df, resumen = evaluar_motor_sintetico(a.n, a.fps, a.semilla)
         _figura_motor(df, carpeta)
     else:
-        df, resumen, modelo = evaluar_calidad_sintetico(a.semilla)
+        df, resumen, modelo = evaluar_calidad_sintetico(a.semilla, a.n)
         modelo.guardar(carpeta / "modelo_calidad_SINTETICO.json")
         _figura_calidad(df, carpeta)
     df.to_csv(carpeta / "por_captura.csv", index=False)

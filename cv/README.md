@@ -58,8 +58,8 @@ python -m neuroscan_cv.export calidad-sintetico
 - Si solo falta la mano o el cuerpo, esa métrica sale con `valor: null` y
   `motivo_sin_valor` (`HAND_LOST` o `POSE_LOST`): no es lo mismo que 0 toques.
 - Los umbrales están en `models/calidad_reglas.json` y son propuestas sin calibrar.
-- Con `--modelo-calidad` decide el modelo y no las reglas; el sintético puede aceptar una imagen
-  borrosa si lo demás es bueno (ver `../docs/evaluacion.md`).
+- Con `--modelo-calidad` decide el modelo y no las reglas; el sintético puede aceptar una
+  captura lejana, oscura o con cuadros perdidos si lo demás es bueno (ver `../docs/evaluacion.md`).
 
 ## Pruebas
 
@@ -81,6 +81,7 @@ src/neuroscan_cv/
   quality/     features.py, rules.py, model.py, augment.py
   stats/       bootstrap.py, mdc.py, compare.py
   data/        catalog.py, splits.py, avatar.py, labelstudio.py, sintetico.py, sintetico_calidad.py,
+               sintetico_capturas.py,
                sintetico_motor.py
   pipeline.py  tablas de puntos -> Resultado (lo que se porta a Kotlin)
   schema.py    contrato de salida (Pydantic)

@@ -174,7 +174,8 @@ pública de ejemplo de MediaPipe (60-320 px entre ojos, tres niveles de ruido, l
 
 El umbral pasa de 15 a 250; el anterior no detectaba desenfoque con ruido de sensor medio. **No está
 validado con capturas reales.** Límites: con la mitad de luz una imagen nítida puede bajar de 250
-(la foto llegó a 165) y un desenfoque de 1 % o menos puede pasar. Los valores de nitidez anteriores
+(la foto llegó a 165), en capturas simuladas rechaza más a las personas de piel oscura
+(`evaluacion.md`) y un desenfoque de 1 % o menos puede pasar. Los valores de nitidez anteriores
 y nuevos no son comparables; la caché por cuadro usa otro nombre para no mezclarlos.
 
 Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los valores viven en
@@ -201,7 +202,10 @@ Modelo aprendido: regresión logística estandarizada, validación cruzada por p
 (`GroupKFold`), calibración de Platt sobre predicciones fuera de pliegue, umbral = el
 menor que rechaza ≥ 90 % de las malas (meta: ≤ 10 % de buenas rechazadas). LightGBM
 (3 niveles, 100 árboles) solo para comparar: si la logística queda a menos de 2 puntos de
-AUC, se queda la logística porque se porta a Kotlin con un JSON. Pruebas: `test_quality.py`.
+AUC, se queda la logística porque se porta a Kotlin con un JSON. Antes de estandarizar, cada
+variable se recorta (`limite_inf`, `limite_sup`) en el valor que supera el 75 % de las capturas
+buenas: pasar de "suficiente" no compensa otro defecto. El brillo no lleva tope porque es malo por
+poco y por mucho. Pruebas: `test_quality.py`; resultados y límites en `evaluacion.md`.
 
 ## 9. Incertidumbre y cambio en el tiempo
 

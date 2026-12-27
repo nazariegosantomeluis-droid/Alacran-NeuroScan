@@ -14,7 +14,7 @@ Módulo Kotlin/JVM puro (sin dependencias de Android), para poder probarlo en cu
 | `SavitzkyGolay.kt` | `ocular/filters.py` (modo `interp` por tramos válidos) |
 | `Sacadas.kt`       | `ocular/saccades.py` (Engbert–Kliegl, intrusiones, SWJ) |
 | `Metricas.kt`      | `ocular/metrics.py` (tasa, dispersión axial, BCEA) |
-| `ModeloCalidad.kt` | `quality/model.py` (logística + Platt, lee el JSON exportado) |
+| `ModeloCalidad.kt` | `quality/model.py` (logística + Platt con topes por variable, lee el JSON exportado) |
 | `Comparar.kt`      | `stats/compare.py` (cambio vs CMD95)   |
 
 Pruebas: `BasicoTest` (casos a mano) y `ParidadTest` (5 clips de referencia exportados desde

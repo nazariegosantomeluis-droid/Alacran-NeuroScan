@@ -1,7 +1,7 @@
 # Evaluación del módulo ocular, del motor y del control de calidad
 
 > **DATOS SINTÉTICOS.** Todas las cifras de este documento salen de señales generadas por
-> código (`neuroscan_cv.data.sintetico`, `sintetico_calidad`,
+> código (`neuroscan_cv.data.sintetico`, `sintetico_capturas`,
 > `sintetico_motor`). Prueban que el código hace
 > lo que la especificación dice; **no** son desempeño en personas, fantoma ni pacientes.
 > No deben aparecer en la propuesta como resultados clínicos.
@@ -119,25 +119,49 @@ Lo que enseña:
 
 ## Control de calidad de la captura
 
-Validación cruzada agrupada por persona (GroupKFold, 5 pliegues, 180 capturas, 30 personas
-sintéticas).
+Corrida del 2026-12-27. No hay videos, así que las capturas se **simulan**
+(`data/sintetico_capturas.py`): se dibuja el rostro de cada "persona", se degrada la imagen y las
+diez características **las mide el código de la app**. Antes se inventaba el valor de cada una. La
+nitidez de los dibujos limpios (mediana 1089 a 164 px entre ojos) se parece a la de la foto pública
+de prueba (1232). Entrenamiento: 40 personas, 480 capturas. Prueba: 30 personas distintas, 360
+capturas.
 
-| Modelo     | AUC fuera de pliegue | Sensibilidad a malas | Rechazo de buenas |
-|------------|---------------------:|---------------------:|------------------:|
-| Logística + Platt | 0.957         | 0.901                | 0.119             |
-| LightGBM   | 0.847                | —                    | —                 |
+| | Rechaza malas | Rechaza buenas |
+|---|---:|---:|
+| Modelo incluido (semilla 0) | 89.5 % | 0.6 % |
+| Mismo procedimiento con otra semilla (3) | 93.2 % | 0 % |
+| Solo reglas (semilla 0) | 100 % | **25.3 %** |
+| Modelo y reglas (semilla 0) | 100 % | **25.3 %** |
 
-Umbral elegido: 0.720 (primer umbral que rechaza ≥ 90 % de capturas malas). Se eligió la
-logística. **La meta de rechazar ≤ 10 % de capturas buenas no se cumple (12 %)**: hay que
-reentrenar con capturas reales etiquetadas antes de fijar el umbral.
+AUC fuera de pliegue 0.998 (LightGBM: 0.992), umbral 0.087; se queda la logística. En validación
+cruzada rechaza 90.3 % de malas y 0.4 % de buenas: **la meta se cumple en datos simulados**, donde
+los defectos leves y fuertes están separados a propósito. En capturas reales será más difícil.
 
-Reentrenado en diciembre de 2026 por el cambio de definición de la nitidez (ver `metricas.md`,
-sección 8). Con la escala anterior, una imagen con nitidez realista compensaba cualquier otro
-defecto. **Límite que queda:** al ser una suma lineal, una nitidez muy alta (~3300) todavía puede
-compensar defectos moderados, como poca luz o rostro lejano; las reglas no tienen ese problema.
-También pasa al revés: en la prueba de punta a punta con la foto pública desenfocada (nitidez ~35), el
-modelo la aceptó porque lo demás era perfecto, y las reglas la rechazaron con `BLUR`. Antes de usar
-un modelo en campo hay que decidir si se exige pasar también las reglas.
+**Topes.** Con características medidas, la logística sin topes rechazaba 0 % de las cabezas giradas,
+rostros ausentes u ojos cerrados si la imagen era tan nítida como la foto pública, porque la nitidez
+compensaba todo. Ahora cada variable se recorta en un valor de captura buena (`limite_inf` y
+`limite_sup` en el JSON). Con esa misma nitidez rechaza: cabeza girada 100 %, rostro ausente 100 %,
+fps bajo 100 %, temblor 87 %, cuadros perdidos 80 %, ojos cerrados 78 %.
+
+En la prueba de punta a punta con la foto pública, el modelo ya rechaza la versión desenfocada
+(nitidez ~35), que el anterior aceptaba.
+
+Límites que quedan:
+
+- **Las reglas rechazan 25 % de las buenas, y afectan más a la piel oscura:** 55 % de las buenas en
+  el tercio de piel más oscura, 16 % en el medio y 4 % en el más claro. Casi todas por `BLUR`: la
+  nitidez baja con la luz que refleja el rostro, y el mínimo de 250 es alto para esas personas. En
+  esta simulación, un mínimo de 130 dejaría esos rechazos en 7 % y detectaría 93 % de las borrosas
+  (250 detecta 98 %). Es un cambio de umbral: está pendiente de decidir.
+- **El modelo solo no basta.** Con todo lo demás perfecto acepta hasta 28 % de cuadros perdidos, 27°
+  de giro o un rostro a cualquier distancia, y no detecta por sí mismo la falta o el exceso de luz
+  si la imagen es nítida. Las reglas sí cubren esos casos.
+- **Reflejo en los lentes: nadie lo detecta** (modelo 0 %, reglas 2 %). Ninguna de las diez
+  características lo mide.
+- **Ojos cerrados toda la captura:** el modelo rechaza 20 % y las reglas 55 %. `pct_ojos_abiertos`
+  compara contra la mediana de la propia captura, así que unos ojos siempre cerrados cuentan como
+  abiertos.
+- Los puntos faciales salen de la geometría dibujada, no de MediaPipe.
 
 ## Lo que falta para una evaluación real
 

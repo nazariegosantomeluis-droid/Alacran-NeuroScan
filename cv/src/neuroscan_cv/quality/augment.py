@@ -6,6 +6,8 @@ Trabajan sobre cuadros RGB uint8; la compresión JPEG necesita OpenCV.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 from scipy.ndimage import convolve, gaussian_filter
 
@@ -28,10 +30,20 @@ def oscurecer(rgb: np.ndarray, factor: float = 0.25) -> np.ndarray:
     return _u8(rgb.astype(float) * factor)
 
 
-def contraluz(rgb: np.ndarray, intensidad: float = 0.8) -> np.ndarray:
-    """Fondo muy brillante y rostro oscuro: gradiente radial que aclara los bordes."""
-    alto, ancho = rgb.shape[:2]
-    yy, xx = np.mgrid[0:alto, 0:ancho]
+def contraluz(
+    rgb: np.ndarray,
+    intensidad: float = 0.8,
+    completa: tuple[int, int] | None = None,
+    origen: tuple[int, int] = (0, 0),
+) -> np.ndarray:
+    """Fondo muy brillante y rostro oscuro: gradiente radial que aclara los bordes.
+
+    Si ``rgb`` es un recorte, ``completa`` (alto, ancho) y ``origen`` (y, x) dicen de qué
+    imagen salió: el resultado es igual a recortar después de aplicar el contraluz.
+    """
+    alto, ancho = completa or rgb.shape[:2]
+    yy, xx = np.mgrid[: rgb.shape[0], : rgb.shape[1]]
+    yy, xx = yy + origen[0], xx + origen[1]
     r = np.hypot((xx - ancho / 2) / (ancho / 2), (yy - alto / 2) / (alto / 2))
     luz = np.clip(r, 0, 1)[..., None]
     base = rgb.astype(float) * (1 - 0.6 * intensidad)
@@ -86,7 +98,7 @@ def perder_cuadros(t_s: np.ndarray, fraccion: float = 0.1, semilla: int = 0) -> 
     return np.delete(np.asarray(t_s), quitar)
 
 
-AUMENTOS = {
+AUMENTOS: dict[str, Callable[[np.ndarray], np.ndarray]] = {
     "oscuro": oscurecer,
     "contraluz": contraluz,
     "desenfoque": desenfocar,

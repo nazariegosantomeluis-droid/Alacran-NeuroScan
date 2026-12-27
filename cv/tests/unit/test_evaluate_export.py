@@ -18,7 +18,10 @@ def test_evaluate_sintetico_escribe_todo(tmp_path):
 
 
 def test_evaluate_calidad_sintetico(tmp_path):
-    assert evaluate.main(["--dataset", "calidad-sintetico", "--salida", str(tmp_path)]) == 0
+    assert (
+        evaluate.main(["--dataset", "calidad-sintetico", "--n", "8", "--salida", str(tmp_path)])
+        == 0
+    )
     carpeta = next(tmp_path.iterdir())
     assert (carpeta / "modelo_calidad_SINTETICO.json").exists()
 

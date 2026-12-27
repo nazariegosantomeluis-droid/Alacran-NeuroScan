@@ -9,6 +9,9 @@ Diseño (plan técnico, paso 5A):
   umbral. Eso se exporta a JSON y se porta a Kotlin en minutos.
 - Umbral: el menor que rechaza al menos 90 % de las capturas malas; se reporta qué
   fracción de buenas rechaza (meta: ≤ 10 %).
+- Topes: pasar de "suficiente" no suma puntos. Cada variable se recorta en un valor de
+  captura buena (``TOPE_PERCENTIL``). Sin topes, al ser una suma lineal, una imagen muy
+  nítida compensaba una cabeza girada o un rostro ausente.
 - Motivos: contribución de cada variable (coeficiente × valor estandarizado); las
   que más empujan hacia "no válida" se traducen a mensajes.
 
@@ -53,6 +56,37 @@ CODIGOS = {
     "fraccion_perdidos": "DROPPED_FRAMES",
     "temblor_camara": "CAMERA_MOTION",
 }
+
+
+# Hacia dónde mejora cada variable. ``brillo_ojos`` no está: es mala por poca y por mucha luz.
+MEJOR_ALTO = (
+    "contraste_ojos",
+    "nitidez_ojos",
+    "pct_rostro",
+    "distancia_ojos_px",
+    "pct_ojos_abiertos",
+    "razon_fps",
+)
+MEJOR_BAJO = ("giro_cabeza_abs_deg", "fraccion_perdidos", "temblor_camara")
+# Propuesta: el tope es el valor que supera el 75 % de las capturas buenas de entrenamiento.
+TOPE_PERCENTIL = 25.0
+
+
+def calcular_topes(
+    X: np.ndarray, y_valida: np.ndarray, variables: list[str]
+) -> tuple[np.ndarray, np.ndarray]:
+    """(límite inferior, límite superior) por variable; ±inf donde no hay tope."""
+    buenas = np.asarray(X, dtype=float)[np.asarray(y_valida, dtype=int) == 1]
+    inf = np.full(len(variables), -np.inf)
+    sup = np.full(len(variables), np.inf)
+    for i, v in enumerate(variables):
+        if not np.isfinite(buenas[:, i]).any():
+            continue
+        if v in MEJOR_ALTO:
+            sup[i] = np.nanpercentile(buenas[:, i], TOPE_PERCENTIL)
+        elif v in MEJOR_BAJO:
+            inf[i] = np.nanpercentile(buenas[:, i], 100.0 - TOPE_PERCENTIL)
+    return inf, sup
 
 
 def _sigmoide(z: np.ndarray) -> np.ndarray:
@@ -100,6 +134,19 @@ def elegir_umbral(p_valida: np.ndarray, y_valida: np.ndarray, rechazo_malas_min:
     return float(candidatos[-1]), 1.0, float(np.mean(buenas < candidatos[-1]))
 
 
+def _a_lista(limite: np.ndarray | None) -> list[float | None] | None:
+    """JSON no tiene infinito: una variable sin tope se guarda como ``null``."""
+    if limite is None:
+        return None
+    return [float(v) if np.isfinite(v) else None for v in limite]
+
+
+def _de_lista(valores: list[float | None] | None, sin_tope: float) -> np.ndarray | None:
+    if valores is None:
+        return None
+    return np.array([sin_tope if v is None else v for v in valores], dtype=float)
+
+
 @dataclass
 class ModeloCalidad:
     variables: list[str]
@@ -113,11 +160,17 @@ class ModeloCalidad:
     metricas_cv: dict = field(default_factory=dict)
     version: str = "0.1.0"
     datos: str = "desconocido"
+    limite_inf: np.ndarray | None = None  # topes por variable; None = sin topes
+    limite_sup: np.ndarray | None = None
 
     # --- inferencia ---------------------------------------------------------
     def _z(self, X: np.ndarray) -> np.ndarray:
         X = np.asarray(X, dtype=float)
         X = np.where(np.isfinite(X), X, self.media)  # faltante = valor medio (neutral)
+        if self.limite_inf is not None:
+            X = np.maximum(X, self.limite_inf)
+        if self.limite_sup is not None:
+            X = np.minimum(X, self.limite_sup)
         return (X - self.media) / self.escala
 
     def decision(self, X: np.ndarray) -> np.ndarray:
@@ -154,6 +207,8 @@ class ModeloCalidad:
             "version": self.version,
             "datos": self.datos,
             "variables": self.variables,
+            "limite_inf": _a_lista(self.limite_inf),
+            "limite_sup": _a_lista(self.limite_sup),
             "media": self.media.tolist(),
             "escala": self.escala.tolist(),
             "coef": self.coef.tolist(),
@@ -184,6 +239,8 @@ class ModeloCalidad:
             metricas_cv=d.get("metricas_cv", {}),
             version=d.get("version", "0.1.0"),
             datos=d.get("datos", "desconocido"),
+            limite_inf=_de_lista(d.get("limite_inf"), -np.inf),
+            limite_sup=_de_lista(d.get("limite_sup"), np.inf),
         )
 
 
@@ -218,13 +275,18 @@ def entrenar(
         raise ValueError("Se necesitan al menos 2 personas/grupos distintos.")
     oof = np.full(len(y), np.nan)
     for tr, te in GroupKFold(n_splits=n_pl).split(X, y, grupos):
-        mu, sd = X[tr].mean(axis=0), X[tr].std(axis=0)
+        # los topes también salen solo del entrenamiento de cada pliegue
+        lo, hi = calcular_topes(X[tr], y[tr], variables)
+        Xc = np.clip(X, lo, hi)
+        mu, sd = Xc[tr].mean(axis=0), Xc[tr].std(axis=0)
         sd = np.where(sd > 0, sd, 1.0)
-        m = _logistica(C, semilla).fit((X[tr] - mu) / sd, y[tr])
-        oof[te] = m.decision_function((X[te] - mu) / sd)
+        m = _logistica(C, semilla).fit((Xc[tr] - mu) / sd, y[tr])
+        oof[te] = m.decision_function((Xc[te] - mu) / sd)
     a, b = ajustar_platt(oof, y)
     p_oof = _sigmoide(a * oof + b)
     umbral, rech_malas, rech_buenas = elegir_umbral(p_oof, y, rechazo_malas_min)
+    limite_inf, limite_sup = calcular_topes(X, y, variables)
+    X = np.clip(X, limite_inf, limite_sup)
     escala = X.std(axis=0)
     escala = np.where(escala > 0, escala, 1.0)
     media_f = X.mean(axis=0)
@@ -248,7 +310,10 @@ def entrenar(
         platt_b=b,
         umbral=umbral,
         metricas_cv=metricas,
+        version="0.2.0",
         datos=datos,
+        limite_inf=limite_inf,
+        limite_sup=limite_sup,
     )
 
 
