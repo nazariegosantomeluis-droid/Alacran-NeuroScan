@@ -132,7 +132,7 @@ REGLAS_ESPERADAS = [
     ("brillo_ojos", 40.0, None, "Poca luz", "LOW_LIGHT"),
     ("brillo_ojos", None, 235.0, "Demasiada luz o contraluz", "HIGH_LIGHT"),
     ("contraste_ojos", 8.0, None, "Poco contraste en los ojos", "LOW_CONTRAST"),
-    ("nitidez_ojos", 250.0, None, "Imagen borrosa", "BLUR"),
+    ("nitidez_ojos", 130.0, None, "Imagen borrosa", "BLUR"),
     ("distancia_ojos_px", 60.0, None, "Rostro muy lejos de la cámara", "FACE_FAR"),
     ("giro_cabeza_abs_deg", None, 20.0, "Cabeza girada", "HEAD_TURNED"),
     ("pct_ojos_abiertos", 80.0, None, "Ojos cerrados demasiado tiempo", "EYES_CLOSED"),

@@ -130,8 +130,8 @@ capturas.
 |---|---:|---:|
 | Modelo incluido (semilla 0) | 89.5 % | 0.6 % |
 | Mismo procedimiento con otra semilla (3) | 93.2 % | 0 % |
-| Solo reglas (semilla 0) | 100 % | **25.3 %** |
-| Modelo y reglas (semilla 0) | 100 % | **25.3 %** |
+| Solo reglas (semilla 0 / 3) | 97.9 % / 96.9 % | 2.9 % / 0.5 % |
+| Modelo y reglas (semilla 0 / 3) | 97.9 % / 98.8 % | 2.9 % / 0.5 % |
 
 AUC fuera de pliegue 0.998 (LightGBM: 0.992), umbral 0.087; se queda la logística. En validación
 cruzada rechaza 90.3 % de malas y 0.4 % de buenas: **la meta se cumple en datos simulados**, donde
@@ -148,17 +148,18 @@ En la prueba de punta a punta con la foto pública, el modelo ya rechaza la vers
 
 Límites que quedan:
 
-- **Las reglas rechazan 25 % de las buenas, y afectan más a la piel oscura:** 55 % de las buenas en
-  el tercio de piel más oscura, 16 % en el medio y 4 % en el más claro. Casi todas por `BLUR`: la
-  nitidez baja con la luz que refleja el rostro, y el mínimo de 250 es alto para esas personas. En
-  esta simulación, un mínimo de 130 dejaría esos rechazos en 7 % y detectaría 93 % de las borrosas
-  (250 detecta 98 %). Es un cambio de umbral: está pendiente de decidir.
+- **El mínimo de nitidez bajó de 250 a 130** (decisión del 2026-12-27, sin calibrar). Con 250 las
+  reglas rechazaban 25 % de las capturas buenas (semilla 0) y sobre todo a la piel oscura: 55 % en
+  el tercio más oscuro, 16 % en el medio y 4 % en el más claro, porque la nitidez baja con la luz
+  que refleja el rostro. Con 130 son 9 %, 0 % y 0 %. **A cambio** las reglas dejan pasar parte del
+  contraluz (detectan 78 % y 67 % según la semilla; antes 100 %) y del desenfoque por movimiento
+  (89 % y 75 %).
 - **El modelo solo no basta.** Con todo lo demás perfecto acepta hasta 28 % de cuadros perdidos, 27°
   de giro o un rostro a cualquier distancia, y no detecta por sí mismo la falta o el exceso de luz
   si la imagen es nítida. Las reglas sí cubren esos casos.
-- **Reflejo en los lentes: nadie lo detecta** (modelo 0 %, reglas 2 %). Ninguna de las diez
+- **Reflejo en los lentes: nadie lo detecta** (modelo 0 %, reglas 0 %). Ninguna de las diez
   características lo mide.
-- **Ojos cerrados toda la captura:** el modelo rechaza 20 % y las reglas 55 %. `pct_ojos_abiertos`
+- **Ojos cerrados toda la captura:** el modelo rechaza 20 % y las reglas 22 %. `pct_ojos_abiertos`
   compara contra la mediana de la propia captura, así que unos ojos siempre cerrados cuentan como
   abiertos.
 - Los puntos faciales salen de la geometría dibujada, no de MediaPipe.

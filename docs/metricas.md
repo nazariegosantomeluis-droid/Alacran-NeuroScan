@@ -172,10 +172,10 @@ pública de ejemplo de MediaPipe (60-320 px entre ojos, tres niveles de ruido, l
 | Nitidez mínima de una imagen nítida | 245 | 657 |
 | Nitidez máxima con desenfoque ≥ 2 % de la distancia entre ojos | 415 | 225 |
 
-El umbral pasa de 15 a 250; el anterior no detectaba desenfoque con ruido de sensor medio. **No está
-validado con capturas reales.** Límites: con la mitad de luz una imagen nítida puede bajar de 250
-(la foto llegó a 165), en capturas simuladas rechaza más a las personas de piel oscura
-(`evaluacion.md`) y un desenfoque de 1 % o menos puede pasar. Los valores de nitidez anteriores
+El umbral pasó de 15 a 250 y el 2026-12-27 a **130**, porque 250 rechazaba más de la mitad de las
+capturas simuladas buenas de personas de piel oscura (`evaluacion.md`). **No está validado con
+capturas reales.** Límites: la nitidez baja con poca luz (con la mitad de luz la foto llegó a 165) y
+un desenfoque de 1 % o menos puede pasar. Los valores de nitidez anteriores
 y nuevos no son comparables; la caché por cuadro usa otro nombre para no mezclarlos.
 
 Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los valores viven en
@@ -186,7 +186,7 @@ Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los 
 | % rostro | ≥ 90 | Rostro fuera de cuadro o no detectado | `FACE_LOST` |
 | brillo ojos (0-255) | 40-235 | Poca luz / Demasiada luz o contraluz | `LOW_LIGHT` / `HIGH_LIGHT` |
 | contraste ojos | ≥ 8 | Poco contraste en los ojos | `LOW_CONTRAST` |
-| nitidez ojos (recorte a 64 px de ancho) | ≥ 250 (provisional) | Imagen borrosa | `BLUR` |
+| nitidez ojos (recorte a 64 px de ancho) | ≥ 130 (provisional) | Imagen borrosa | `BLUR` |
 | distancia entre ojos | ≥ 60 px | Rostro muy lejos de la cámara | `FACE_FAR` |
 | giro de cabeza | ≤ 20° | Cabeza girada | `HEAD_TURNED` |
 | % ojos abiertos | ≥ 80 | Ojos cerrados demasiado tiempo | `EYES_CLOSED` |
