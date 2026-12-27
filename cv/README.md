@@ -89,7 +89,7 @@ src/neuroscan_cv/
                sintetico_motor.py
   pipeline.py  tablas de puntos -> Resultado (lo que se porta a Kotlin)
   schema.py    contrato de salida (Pydantic)
-  run.py · evaluate.py · minimos.py · export.py · golden.py
+  run.py · evaluate.py · minimos.py · export.py · golden.py · casos.py
 evaluacion_minimos.json   límites que no deben empeorar (los usa CI)
 tests/unit · tests/golden · tests/integration
 models/        .task de MediaPipe con hash, savgol.json, calidad_SINTETICO.json,

@@ -17,7 +17,7 @@ Módulo Kotlin/JVM puro (sin dependencias de Android), para poder probarlo en cu
 | `ModeloCalidad.kt` | `quality/model.py` (logística + Platt con topes por variable, lee el JSON exportado) |
 | `Comparar.kt`      | `stats/compare.py` (cambio vs CMD95)   |
 
-Pruebas: `BasicoTest` (casos a mano) y `ParidadTest` (5 clips de referencia exportados desde
+Pruebas: `BasicoTest` (casos a mano), `CasosTest` (ver abajo) y `ParidadTest` (5 clips de referencia exportados desde
 Python en `src/test/resources/paridad/`). La paridad exige los mismos índices de sacadas y
 métricas iguales con tolerancia relativa de 1e-7 o menor.
 
@@ -32,6 +32,36 @@ Para regenerar los archivos de paridad después de cambiar Python:
 cd cv
 python scripts/exportar_paridad_kotlin.py
 ```
+
+## Casos completos para la Fase 3
+
+`src/test/resources/casos/` tiene 9 capturas SINTÉTICAS de principio a fin: lo que recibe
+`pipeline.procesar` (`entrada`) y el `Resultado` que debe salir (`esperado`). Son el examen que Kotlin
+debe pasar cuando se porte el motor. Hoy `CasosTest` solo las lee y comprueba el modelo de calidad.
+
+| Caso | Qué prueba |
+|------|------------|
+| c01 | Todo junto a 60 c/s: estímulo, toques, cuerpo, boca, cabeza en movimiento y modelo de calidad |
+| c02 | Opsoclono con parpadeos, un hueco corto (se interpola) y uno largo (no) |
+| c03 | Sin estímulo: métricas en anchos de ojo |
+| c04 | Imagen espejada, cuadros perdidos y tiempos irregulares |
+| c05 | Mano perdida (`HAND_LOST`) y cuerpo completo |
+| c06 | Mano quieta (0 toques) y hombros no visibles (`POSE_LOST`) |
+| c07 | Oscura y borrosa: no válida, sin métricas |
+| c08 | Pasa las reglas y solo la rechaza el modelo |
+| c09 | Nunca hubo rostro |
+
+- **Formato:** JSON en gzip. Las listas van por cuadro y `null` significa "sin dato". `presente`, `puntos` y
+  `visibilidad` tienen una lista por ranura (mano o persona) y la clave es el índice del punto en MediaPipe.
+  Solo vienen los puntos que el motor usa, en px. `rotacion` es la matriz 3x3 por filas. `config` trae los
+  parámetros (200 remuestreos en vez de 1000).
+- **Qué comparar:** textos, códigos, conteos y orden iguales; números con tolerancia relativa de 1e-6
+  (absoluta 1e-9). `paquete_version` no se compara.
+- **Intervalos de confianza:** dependen del generador aleatorio de NumPy. En vez de imitarlo, Kotlin toma las
+  ventanas de `remuestreos.json`: para k ventanas, las primeras `n_bootstrap` filas de la clave `k`, con
+  índices desde 0. Los percentiles se interpolan linealmente, como `np.quantile`.
+- **`comparaciones.json`:** pares de casos con el veredicto de `comparar()`. Sus CMD son inventados.
+- Para regenerarlos después de cambiar una definición: `python scripts/exportar_casos_kotlin.py` (desde `cv/`).
 
 ## Qué falta (propuesta de orden)
 
