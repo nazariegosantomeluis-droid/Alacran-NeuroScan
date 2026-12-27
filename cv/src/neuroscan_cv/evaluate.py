@@ -262,12 +262,12 @@ def evaluar_calidad_sintetico(
             por_defecto[k]["rechaza_modelo_con_imagen_muy_nitida"] = float(
                 (~acepta_modelo(nitida[solo])).mean()
             )
-    no_cubiertos = {}
-    for k in sintetico_capturas.NO_CUBIERTOS:
+    sin_entrenar = {}
+    for k in sintetico_capturas.SIN_ENTRENAR:
         d = sintetico_capturas.generar(
             max(n_personas // 4, 2), 4, 1.0, semilla=semilla + 2, solo_defecto=k
         )
-        no_cubiertos[k] = {
+        sin_entrenar[k] = {
             "n": len(d),
             "rechaza_modelo": float((~acepta_modelo(d[list(NOMBRES)].to_numpy(float))).mean()),
             "rechaza_reglas": float((~acepta_reglas(d)).mean()),
@@ -290,7 +290,7 @@ def evaluar_calidad_sintetico(
             }
             for i, nombre in enumerate(("oscura", "media", "clara"))
         },
-        "defectos_no_cubiertos": no_cubiertos,
+        "defectos_sin_entrenar": sin_entrenar,
         "diferencia_con_modelo_incluido": _diferencia_con_incluido(p, Xp),
     }
     try:

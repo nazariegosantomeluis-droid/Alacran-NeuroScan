@@ -26,7 +26,7 @@ que la valida (en `cv/tests/`).
 | Puntos | Face Landmarker (478 puntos, 52 blendshapes, matriz 4×4) en modo VIDEO. | `face_landmarker.task` float16/1 | `tests/integration` |
 | Índices | Iris 468 y 473 (centro); esquinas 33-133 y 362-263; párpados 159/145 y 386/374. **Verificado con el modelo real**: 468 queda entre 33 y 133. Igual, cada iris se asigna al ojo más cercano. | | `test_geometry.py::test_asignacion_de_iris_no_depende_del_indice` |
 | Posición relativa | Proyección del centro del iris sobre el eje esquina-esquina, dividida entre el ancho del ojo. Promedio de ambos ojos. | | `test_geometry.py::test_horizontal_valor_exacto` |
-| Parpadeo | Apertura (distancia entre párpados / ancho del ojo) < 0.5 × mediana de la captura; se excluyen ±2 cuadros. | `fraccion=0.5`, `margen=2` | `test_parpadeos` |
+| Parpadeo | Apertura (distancia entre párpados / ancho del ojo) < 0.5 × mediana de la captura **o** < 0.12 (mínimo absoluto, propuesto sin calibrar); se excluyen ±2 cuadros. | `fraccion=0.5`, `APERTURA_OJO_MIN=0.12`, `margen=2` | `test_parpadeos`, `test_ojos_cerrados_toda_la_captura_cuentan_como_cerrados` |
 | Cabeza | Guiñada y cabeceo de la matriz (columnas normalizadas, Z-Y-X). Regresión `señal ~ a + b·guiñada + c·cabeceo` en los primeros 5 s de fijación; si la cabeza casi no se movió (DE < 0.5°), ese coeficiente es 0. | `compensacion_s=5` | `test_compensacion_quita_el_giro_de_cabeza` |
 | Huecos | Interpolación lineal de huecos ≤ 100 ms; los más largos quedan como NaN. | `max_hueco_s=0.1` | `test_interpola_solo_huecos_cortos` |
 | Remuestreo | Frecuencia fija = fps mediano redondeado; un hueco no se rellena. | | `test_remuestreo_lineal_exacto_y_nan` |

@@ -66,7 +66,7 @@ def test_los_casos_cubren_lo_importante():
     r = {n: casos.leer_gz(DATOS / f"{n}.json.gz")["esperado"] for n in INDICE}
     codigos = {c for x in r.values() for c in x["calidad"]["codigos"]}
     sin_valor = {m["motivo_sin_valor"] for x in r.values() for m in x["metricas"]}
-    assert {"FACE_LOST", "LOW_LIGHT", "BLUR"} <= codigos
+    assert {"FACE_LOST", "LOW_LIGHT", "BLUR", "EYES_CLOSED"} <= codigos
     assert {"HAND_LOST", "POSE_LOST"} <= sin_valor
     assert all(not x["metricas"] for x in r.values() if not x["calidad"]["valida"])
     for m in ("tasa_square_wave_jerks", "oscilaciones_sacadicas", "fases_rapidas_nistagmo"):

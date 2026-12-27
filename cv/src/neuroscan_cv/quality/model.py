@@ -310,7 +310,7 @@ def entrenar(
         platt_b=b,
         umbral=umbral,
         metricas_cv=metricas,
-        version="0.2.0",
+        version="0.2.1",
         datos=datos,
         limite_inf=limite_inf,
         limite_sup=limite_sup,

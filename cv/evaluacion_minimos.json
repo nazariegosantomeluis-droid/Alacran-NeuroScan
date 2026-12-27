@@ -296,6 +296,14 @@
             "diferencia_con_modelo_incluido"
           ],
           "max": 0.05
+        },
+        {
+          "ruta": [
+            "defectos_sin_entrenar",
+            "ojos_cerrados_siempre",
+            "rechaza_reglas"
+          ],
+          "min": 0.95
         }
       ]
     }

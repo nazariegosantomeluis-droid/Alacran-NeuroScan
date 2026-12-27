@@ -56,9 +56,9 @@ DEGRADACIONES: dict[str, tuple[tuple[float, float], tuple[float, float]]] = {
     "cuadros_perdidos": ((0.0, 0.02), (0.1, 0.3)),  # fracción
     "temblor": ((0.0, 0.004), (0.03, 0.08)),  # movimiento por cuadro / d
 }
-# Defectos que ninguna de las diez características mide directamente. No se usan para
-# entrenar; la evaluación los reporta aparte para que el hueco quede a la vista.
-NO_CUBIERTOS = ("reflejo", "ojos_cerrados_siempre")
+# Defectos que no se usan para entrenar; la evaluación los reporta aparte. El reflejo no lo mide
+# ninguna característica. Los ojos siempre cerrados los rechazan las reglas (APERTURA_OJO_MIN).
+SIN_ENTRENAR = ("reflejo", "ojos_cerrados_siempre")
 
 
 @dataclass(frozen=True)
@@ -294,7 +294,7 @@ def generar(
     """Tabla con una fila por captura; ninguna persona se repite entre semillas distintas.
 
     El resultado no depende de ``procesos`` (por defecto, hasta 4). ``solo_defecto`` pone el
-    mismo defecto en todas las capturas malas, también uno de ``NO_CUBIERTOS``.
+    mismo defecto en todas las capturas malas, también uno de ``SIN_ENTRENAR``.
     """
     rng = np.random.default_rng(semilla)
     tipos = list(DEGRADACIONES)

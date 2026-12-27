@@ -35,7 +35,7 @@ python scripts/exportar_paridad_kotlin.py
 
 ## Casos completos para la Fase 3
 
-`src/test/resources/casos/` tiene 9 capturas SINTÉTICAS de principio a fin: lo que recibe
+`src/test/resources/casos/` tiene 10 capturas SINTÉTICAS de principio a fin: lo que recibe
 `pipeline.procesar` (`entrada`) y el `Resultado` que debe salir (`esperado`). Son el examen que Kotlin
 debe pasar cuando se porte el motor. Hoy `CasosTest` solo las lee y comprueba el modelo de calidad.
 
@@ -50,6 +50,7 @@ debe pasar cuando se porte el motor. Hoy `CasosTest` solo las lee y comprueba el
 | c07 | Oscura y borrosa: no válida, sin métricas |
 | c08 | Pasa las reglas y solo la rechaza el modelo |
 | c09 | Nunca hubo rostro |
+| c10 | Ojos cerrados el 75 % del tiempo (`EYES_CLOSED`) |
 
 - **Formato:** JSON en gzip. Las listas van por cuadro y `null` significa "sin dato". `presente`, `puntos` y
   `visibilidad` tienen una lista por ranura (mano o persona) y la clave es el índice del punto en MediaPipe.
@@ -96,6 +97,7 @@ Python es la referencia; estos cambios de comportamiento todavía **no** están 
   Kotlin debe evaluarlas en el orden del archivo, porque fija el orden de `motivos` y `codigos`.
 - Con modelo, la captura es válida solo si pasa las reglas **y** el modelo; los motivos del modelo se usan solo
   si las reglas pasaron (`evaluar_calidad` en `pipeline.py`). `ModeloCalidad.esValida` por sí solo no alcanza.
+- Ojo cerrado: apertura menor que 0.5 × la mediana **o** menor que 0.12 (`parpadeos` en `ocular/geometry.py`).
 - Detector de picos propio (`motor/picos.py`): mismas reglas que `find_peaks` (meseta al punto medio,
   separación por altura, prominencia). Es lo que usa el conteo de toques.
 - Actividad: puntos con visibilidad ≥ 0.5, suavizado Savitzky-Golay (ventana 0.2 s) y mínimo de 3 puntos.

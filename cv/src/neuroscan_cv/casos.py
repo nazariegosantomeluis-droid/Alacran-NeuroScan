@@ -522,6 +522,20 @@ def _sin_rostro_nunca() -> Caso:
     )
 
 
+def _ojos_cerrados() -> Caso:
+    cara, est = _cara("fijacion", 291, 30.0)
+    return Caso(
+        "c10_ojos_cerrados_30",
+        "Ojos cerrados el 75 % del tiempo con buena imagen: los detecta el mínimo absoluto de "
+        "apertura, porque la mediana de la captura ya es la de un ojo cerrado.",
+        _parpadeos(cara, dura_s=3.0),
+        est,
+        fps_esperado=30.0,
+        por_cuadro=_imagen(cara.n, 120, 25, 600, 10),
+        con_modelo=True,
+    )
+
+
 CASOS: tuple[Callable[[], Caso], ...] = (
     _completo,
     _parpadeos_y_huecos,
@@ -532,4 +546,5 @@ CASOS: tuple[Callable[[], Caso], ...] = (
     _oscura_y_borrosa,
     _rechaza_solo_el_modelo,
     _sin_rostro_nunca,
+    _ojos_cerrados,
 )

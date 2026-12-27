@@ -142,12 +142,12 @@ capturas.
 
 | | Rechaza malas | Rechaza buenas |
 |---|---:|---:|
-| Modelo incluido (semilla 0) | 89.5 % | 0.6 % |
+| Modelo incluido (semilla 0) | 88.9 % | 0.6 % |
 | Mismo procedimiento con otra semilla (3) | 93.2 % | 0 % |
 | Solo reglas (semilla 0 / 3) | 97.9 % / 96.9 % | 2.9 % / 0.5 % |
 | Modelo y reglas (semilla 0 / 3) | 97.9 % / 98.8 % | 2.9 % / 0.5 % |
 
-AUC fuera de pliegue 0.998 (LightGBM: 0.992), umbral 0.087; se queda la logística. En validación
+AUC fuera de pliegue 0.999 (LightGBM: 0.991), umbral 0.078; se queda la logística. En validación
 cruzada rechaza 90.3 % de malas y 0.4 % de buenas: **la meta se cumple en datos simulados**, donde
 los defectos leves y fuertes están separados a propósito. En capturas reales será más difícil.
 
@@ -155,7 +155,7 @@ los defectos leves y fuertes están separados a propósito. En capturas reales s
 rostros ausentes u ojos cerrados si la imagen era tan nítida como la foto pública, porque la nitidez
 compensaba todo. Ahora cada variable se recorta en un valor de captura buena (`limite_inf` y
 `limite_sup` en el JSON). Con esa misma nitidez rechaza: cabeza girada 100 %, rostro ausente 100 %,
-fps bajo 100 %, temblor 87 %, cuadros perdidos 80 %, ojos cerrados 78 %.
+fps bajo 100 %, temblor 87 %, cuadros perdidos 80 %, ojos cerrados 67 %.
 
 En la prueba de punta a punta con la foto pública, el modelo ya rechaza la versión desenfocada
 (nitidez ~35), que el anterior aceptaba.
@@ -173,9 +173,10 @@ Límites que quedan:
   si la imagen es nítida. Las reglas sí cubren esos casos.
 - **Reflejo en los lentes: nadie lo detecta** (modelo 0 %, reglas 0 %). Ninguna de las diez
   características lo mide.
-- **Ojos cerrados toda la captura:** el modelo rechaza 20 % y las reglas 22 %. `pct_ojos_abiertos`
-  compara contra la mediana de la propia captura, así que unos ojos siempre cerrados cuentan como
-  abiertos.
+- **Ojos cerrados toda la captura:** desde el 2026-12-27 las reglas rechazan el 100 % (antes 22 %) y el modelo también, porque
+  `parpadeos` exige además una apertura de 0.12, **propuesta sin calibrar**. En la simulación los
+  ojos cerrados miden 0.03-0.05 y los abiertos 0.28-0.43; falta medirlo en personas, sobre todo con
+  ojos pequeños o párpados caídos.
 - Los puntos faciales salen de la geometría dibujada, no de MediaPipe.
 
 ## Lo que falta para una evaluación real
