@@ -35,7 +35,7 @@ En Linux sin escritorio, MediaPipe necesita `libegl1` y `libgles2` (`apt install
 python -m neuroscan_cv.run captura.mp4 --tiempos tiempos.csv --estimulo estimulo.csv \
     --fps-esperado 30 --manos --salida resultado.json
 
-# Modo pasivo (sin estímulo): métricas en fracciones del ancho del ojo
+# Modo pasivo (sin estímulo): métricas oculares en fracciones del ancho del ojo
 python -m neuroscan_cv.run captura.mp4 --cuerpo
 
 # Con el modelo de calidad además de las reglas (el incluido es SINTÉTICO: solo para pruebas)
@@ -60,7 +60,10 @@ python -m neuroscan_cv.export calidad-sintetico
   dicen por qué (por ejemplo `LOW_LIGHT` o `BLUR`).
 - Si solo falta la mano o el cuerpo, esa métrica sale con `valor: null` y
   `motivo_sin_valor` (`HAND_LOST` o `POSE_LOST`): no es lo mismo que 0 toques.
-- Los umbrales están en `models/calidad_reglas.json` y son propuestas sin calibrar.
+- Los umbrales de calidad están en `models/calidad_reglas.json`. Un ojo con apertura menor de 0.12 cuenta como cerrado y un toque
+  debe abrir al menos 0.2 largos de palma. Todos son propuestas sin calibrar.
+- `comparar()` responde "no comparable" si alguna captura no es válida, falta el valor, cambian las unidades o, en
+  actividad, cambió el encuadre.
 - Sin `--modelo-calidad` deciden solo las reglas. Con él, la captura debe pasar las reglas **y** el
   modelo (`calidad.metodo = "reglas_y_modelo"`). El incluido es sintético; ver
   `../docs/evaluacion.md`.
@@ -71,6 +74,17 @@ python -m neuroscan_cv.export calidad-sintetico
 pytest            # unitarias, de referencia (golden) y de integración con MediaPipe real
 ruff check src tests scripts && ruff format --check src tests scripts
 mypy
+```
+
+CI corre además `python -m neuroscan_cv.minimos` y las pruebas de Kotlin.
+
+Si cambias una definición a propósito, regenera los archivos de referencia y revisa las diferencias antes de subirlas. Las reglas
+para tocar la versión congelada están en [`../docs/android.md`](../docs/android.md):
+
+```bash
+python scripts/generar_golden.py
+python scripts/exportar_paridad_kotlin.py
+python scripts/exportar_casos_kotlin.py
 ```
 
 ## Estructura
