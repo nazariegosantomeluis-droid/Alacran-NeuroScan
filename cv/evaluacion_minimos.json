@@ -1,0 +1,303 @@
+{
+  "aviso": "Límites para detectar que el motor empeora con datos SINTÉTICOS. No son metas de desempeño ni dicen nada sobre personas.",
+  "evaluaciones": [
+    {
+      "dataset": "avatar-sintetico",
+      "fps": 60,
+      "n": 40,
+      "semilla": 0,
+      "exigencias": [
+        {
+          "ruta": [
+            "sensibilidad_intrusiones"
+          ],
+          "min": 0.93
+        },
+        {
+          "ruta": [
+            "precision_intrusiones"
+          ],
+          "min": 0.91
+        },
+        {
+          "ruta": [
+            "error_amplitud_mediano_deg"
+          ],
+          "max": 0.75
+        },
+        {
+          "ruta": [
+            "auc_opsoclono_vs_nistagmo"
+          ],
+          "min": 0.95
+        },
+        {
+          "ruta": [
+            "por_patron",
+            "opsoclono",
+            "verdad_completa",
+            "sensibilidad"
+          ],
+          "min": 0.9
+        },
+        {
+          "ruta": [
+            "por_patron",
+            "swj",
+            "verdad_completa",
+            "sensibilidad"
+          ],
+          "min": 0.95
+        },
+        {
+          "ruta": [
+            "por_patron",
+            "fijacion",
+            "verdad_completa",
+            "falsos_positivos"
+          ],
+          "max": 35
+        }
+      ]
+    },
+    {
+      "dataset": "avatar-sintetico",
+      "fps": 30,
+      "n": 40,
+      "semilla": 0,
+      "exigencias": [
+        {
+          "ruta": [
+            "sensibilidad_intrusiones"
+          ],
+          "min": 0.76
+        },
+        {
+          "ruta": [
+            "precision_intrusiones"
+          ],
+          "min": 0.81
+        },
+        {
+          "ruta": [
+            "error_amplitud_mediano_deg"
+          ],
+          "max": 0.8
+        },
+        {
+          "ruta": [
+            "auc_opsoclono_vs_nistagmo"
+          ],
+          "min": 0.95
+        },
+        {
+          "ruta": [
+            "por_patron",
+            "opsoclono",
+            "verdad_completa",
+            "sensibilidad"
+          ],
+          "min": 0.64
+        },
+        {
+          "ruta": [
+            "por_patron",
+            "swj",
+            "verdad_completa",
+            "sensibilidad"
+          ],
+          "min": 0.95
+        },
+        {
+          "ruta": [
+            "por_patron",
+            "fijacion",
+            "verdad_completa",
+            "falsos_positivos"
+          ],
+          "max": 80
+        }
+      ]
+    },
+    {
+      "dataset": "motor-sintetico",
+      "fps": 60,
+      "n": 40,
+      "semilla": 0,
+      "exigencias": [
+        {
+          "ruta": [
+            "no_cumplen"
+          ],
+          "solo": [
+            "toques: amplitud cae 80 %",
+            "toques: mano fuera 10 %",
+            "toques: mano fuera 25 %",
+            "toques: mano quieta, ruido 3 px",
+            "actividad: quieto, ruido 3 px"
+          ]
+        },
+        {
+          "ruta": [
+            "toques",
+            "amplitud cae 80 %",
+            "sensibilidad"
+          ],
+          "min": 0.88
+        },
+        {
+          "ruta": [
+            "toques",
+            "mano fuera 10 %",
+            "sensibilidad"
+          ],
+          "min": 0.88
+        },
+        {
+          "ruta": [
+            "toques",
+            "mano fuera 25 %",
+            "sensibilidad"
+          ],
+          "min": 0.75
+        },
+        {
+          "ruta": [
+            "toques",
+            "mano quieta, ruido 3 px",
+            "error_toques_mediano"
+          ],
+          "max": 20
+        },
+        {
+          "ruta": [
+            "actividad",
+            "quieto, ruido 3 px",
+            "error_indice_mediano"
+          ],
+          "max": 0.45
+        }
+      ]
+    },
+    {
+      "dataset": "motor-sintetico",
+      "fps": 30,
+      "n": 40,
+      "semilla": 0,
+      "exigencias": [
+        {
+          "ruta": [
+            "no_cumplen"
+          ],
+          "solo": [
+            "toques: amplitud cae 80 %",
+            "toques: mano fuera 10 %",
+            "toques: mano fuera 25 %",
+            "toques: mano quieta, ruido 3 px",
+            "actividad: quieto, ruido 3 px"
+          ]
+        },
+        {
+          "ruta": [
+            "toques",
+            "amplitud cae 80 %",
+            "sensibilidad"
+          ],
+          "min": 0.88
+        },
+        {
+          "ruta": [
+            "toques",
+            "mano fuera 10 %",
+            "sensibilidad"
+          ],
+          "min": 0.88
+        },
+        {
+          "ruta": [
+            "toques",
+            "mano fuera 25 %",
+            "sensibilidad"
+          ],
+          "min": 0.75
+        },
+        {
+          "ruta": [
+            "toques",
+            "mano quieta, ruido 3 px",
+            "error_toques_mediano"
+          ],
+          "max": 20
+        },
+        {
+          "ruta": [
+            "actividad",
+            "quieto, ruido 3 px",
+            "error_indice_mediano"
+          ],
+          "max": 0.45
+        }
+      ]
+    },
+    {
+      "dataset": "calidad-sintetico",
+      "n": 40,
+      "semilla": 0,
+      "exigencias": [
+        {
+          "ruta": [
+            "prueba_personas_nuevas",
+            "auc_roc"
+          ],
+          "min": 0.97
+        },
+        {
+          "ruta": [
+            "prueba_personas_nuevas",
+            "modelo",
+            "rechaza_malas"
+          ],
+          "min": 0.85
+        },
+        {
+          "ruta": [
+            "prueba_personas_nuevas",
+            "modelo",
+            "rechaza_buenas"
+          ],
+          "max": 0.05
+        },
+        {
+          "ruta": [
+            "prueba_personas_nuevas",
+            "modelo_y_reglas",
+            "rechaza_malas"
+          ],
+          "min": 0.94
+        },
+        {
+          "ruta": [
+            "prueba_personas_nuevas",
+            "modelo_y_reglas",
+            "rechaza_buenas"
+          ],
+          "max": 0.07
+        },
+        {
+          "ruta": [
+            "rechazo_de_buenas_por_tono_de_piel",
+            "oscura",
+            "modelo_y_reglas"
+          ],
+          "max": 0.15
+        },
+        {
+          "ruta": [
+            "diferencia_con_modelo_incluido"
+          ],
+          "max": 0.05
+        }
+      ]
+    }
+  ]
+}

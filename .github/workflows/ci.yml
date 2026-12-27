@@ -27,6 +27,27 @@ jobs:
       - name: Pruebas
         run: uv run pytest -q
 
+  evaluacion:
+    # Datos sintéticos: falla si una cifra empeora respecto a cv/evaluacion_minimos.json
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cv
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          cache-dependency-glob: cv/pyproject.toml
+      - name: Dependencias del sistema (OpenCV y MediaPipe)
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgles2
+      - name: Instalar
+        run: uv venv --python 3.11 && uv pip install -e ".[video,ml,dev]"
+      - name: Evaluar y exigir mínimos
+        run: uv run python -m neuroscan_cv.minimos --resumen "$GITHUB_STEP_SUMMARY"
+
   kotlin:
     runs-on: ubuntu-latest
     defaults:

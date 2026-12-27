@@ -46,6 +46,9 @@ python -m neuroscan_cv.evaluate --dataset avatar-sintetico
 python -m neuroscan_cv.evaluate --dataset calidad-sintetico
 python -m neuroscan_cv.evaluate --dataset motor-sintetico
 
+# Todas las evaluaciones con sus límites (lo que corre GitHub en cada cambio)
+python -m neuroscan_cv.minimos
+
 # Artefactos para Android
 python -m neuroscan_cv.export savgol --fs 30 60
 python -m neuroscan_cv.export calidad-sintetico
@@ -86,7 +89,8 @@ src/neuroscan_cv/
                sintetico_motor.py
   pipeline.py  tablas de puntos -> Resultado (lo que se porta a Kotlin)
   schema.py    contrato de salida (Pydantic)
-  run.py · evaluate.py · export.py · golden.py
+  run.py · evaluate.py · minimos.py · export.py · golden.py
+evaluacion_minimos.json   límites que no deben empeorar (los usa CI)
 tests/unit · tests/golden · tests/integration
 models/        .task de MediaPipe con hash, savgol.json, calidad_SINTETICO.json,
                calidad_reglas.json (umbrales compartidos con Kotlin)

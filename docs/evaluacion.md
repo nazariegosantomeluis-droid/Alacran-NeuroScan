@@ -24,6 +24,20 @@ Cada corrida escribe `config.json`, `resumen.json`, `por_captura.csv` y una figu
 `runs/<fecha>-<dataset>/`. Los datasets reales (`avatar`, `fantoma`, `voluntarios`,
 `calidad`) devuelven código 3 hasta que exista su catálogo en `data/`.
 
+## Revisión automática en GitHub
+
+En cada cambio, el trabajo `evaluacion` de CI corre `python -m neuroscan_cv.minimos`: las evaluaciones
+de ojos y motor a 60 y 30 cuadros/s y la de calidad, con semilla 0. Si una cifra pasa su límite en
+`cv/evaluacion_minimos.json`, el cambio sale en rojo y la tabla aparece en el resumen de la corrida.
+
+- Los límites están un poco por debajo de lo que el motor logra hoy. **No son metas ni dicen nada
+  sobre personas:** pasar solo significa "no empeoró". A 30 cuadros/s, por ejemplo, el límite de
+  sensibilidad es 0.76 aunque la meta sea 0.85.
+- Las 5 fallas conocidas del módulo motor están en una lista; una falla nueva se rechaza.
+- También avisa si alguien cambia las características de calidad y no vuelve a exportar el modelo.
+- Si un cambio mejora el motor, conviene subir el límite en el mismo cambio. Bajarlo es una decisión
+  que se explica en el commit.
+
 ## Detección de intrusiones sacádicas
 
 Emparejamiento por intervalos (una detección cuenta si se traslapa con un evento verdadero).

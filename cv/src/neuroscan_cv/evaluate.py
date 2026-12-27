@@ -33,6 +33,8 @@ from neuroscan_cv.quality.features import NOMBRES
 from neuroscan_cv.quality.model import ModeloCalidad, auc_lightgbm_cv, entrenar
 from neuroscan_cv.quality.rules import evaluar as evaluar_reglas
 
+# src/neuroscan_cv/ -> cv/models
+RUTA_MODELO_CALIDAD = Path(__file__).resolve().parents[2] / "models" / "calidad_SINTETICO.json"
 AVISO_SINTETICO = "DATOS SINTÉTICOS: estas cifras prueban el código, no el desempeño real."
 
 
@@ -212,6 +214,19 @@ def _tasas(acepta: np.ndarray, valida: np.ndarray) -> dict[str, float | None]:
     }
 
 
+def _diferencia_con_incluido(p: np.ndarray, X: np.ndarray) -> float | None:
+    """Mayor diferencia de probabilidad entre el modelo recién entrenado y el de ``models/``.
+
+    Con la semilla y el tamaño por defecto debe ser casi 0. Si no, alguien cambió las
+    características o el entrenamiento y no volvió a exportar el modelo.
+    """
+    if not RUTA_MODELO_CALIDAD.exists():
+        return None
+    return float(
+        np.max(np.abs(ModeloCalidad.cargar(RUTA_MODELO_CALIDAD).probabilidad_valida(X) - p))
+    )
+
+
 def evaluar_calidad_sintetico(
     semilla: int, n_personas: int = 40
 ) -> tuple[pd.DataFrame, dict, ModeloCalidad]:
@@ -276,6 +291,7 @@ def evaluar_calidad_sintetico(
             for i, nombre in enumerate(("oscura", "media", "clara"))
         },
         "defectos_no_cubiertos": no_cubiertos,
+        "diferencia_con_modelo_incluido": _diferencia_con_incluido(p, Xp),
     }
     try:
         auc_lgb = auc_lightgbm_cv(X, y, ent.persona.to_numpy(), semilla=semilla)
