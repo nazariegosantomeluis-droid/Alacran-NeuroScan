@@ -33,9 +33,9 @@ def main(argv: list[str] | None = None) -> int:
         ruta = out / "savgol.json"
         ruta.write_text(json.dumps(datos, indent=2), encoding="utf-8")
     else:
-        from neuroscan_cv.evaluate import evaluar_calidad_sintetico
+        from neuroscan_cv.evaluate import entrenar_calidad_sintetico
 
-        _, _, modelo = evaluar_calidad_sintetico(0)
+        _, modelo = entrenar_calidad_sintetico(0)
         ruta = out / "calidad_SINTETICO.json"
         modelo.guardar(ruta)
     print(f"Escrito {ruta}")

@@ -125,6 +125,12 @@ def posicion_relativa(cara: TablaPuntos, espejo: bool = False) -> PosicionOcular
     )
 
 
+# Apertura (alto / ancho del ojo) por debajo de la cual el ojo cuenta como cerrado sin importar
+# la mediana. PROPUESTA sin calibrar: en rostros simulados los cerrados dan 0.03-0.05 y los
+# abiertos 0.28-0.43. Es baja a propósito, para no rechazar ojos pequeños o párpados caídos.
+APERTURA_OJO_MIN = 0.12
+
+
 def parpadeos(apertura: np.ndarray, fraccion: float = 0.5, margen: int = 2) -> np.ndarray:
     """Máscara de cuadros con parpadeo (o ojo cerrado) que se excluyen.
 
@@ -132,10 +138,13 @@ def parpadeos(apertura: np.ndarray, fraccion: float = 0.5, margen: int = 2) -> n
     (propuesta; equivale en espíritu al umbral de EAR de Soukupová y Čech 2016, pero
     relativo a cada persona). Se dilata ``margen`` cuadros a cada lado porque el iris
     se estima mal al cerrar y abrir el párpado.
+
+    Además hay un mínimo absoluto, ``APERTURA_OJO_MIN``: si los ojos están cerrados más de la
+    mitad de la captura, la mediana es la de un ojo cerrado y el umbral relativo no los nota.
     """
     a = np.asarray(apertura, dtype=float)
     med = np.nanmedian(a) if np.any(np.isfinite(a)) else np.nan
-    cerrado = ~np.isfinite(a) | (a < fraccion * med)
+    cerrado = ~np.isfinite(a) | (a < np.fmax(fraccion * med, APERTURA_OJO_MIN))
     if margen > 0 and cerrado.any():
         k = np.ones(2 * margen + 1)
         cerrado = np.convolve(cerrado.astype(float), k, mode="same") > 0

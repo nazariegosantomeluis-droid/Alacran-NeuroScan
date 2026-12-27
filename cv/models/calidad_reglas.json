@@ -6,7 +6,7 @@
     {"caracteristica": "brillo_ojos", "minimo": 40.0, "maximo": null, "mensaje": "Poca luz", "codigo": "LOW_LIGHT"},
     {"caracteristica": "brillo_ojos", "minimo": null, "maximo": 235.0, "mensaje": "Demasiada luz o contraluz", "codigo": "HIGH_LIGHT"},
     {"caracteristica": "contraste_ojos", "minimo": 8.0, "maximo": null, "mensaje": "Poco contraste en los ojos", "codigo": "LOW_CONTRAST"},
-    {"caracteristica": "nitidez_ojos", "minimo": 250.0, "maximo": null, "mensaje": "Imagen borrosa", "codigo": "BLUR"},
+    {"caracteristica": "nitidez_ojos", "minimo": 130.0, "maximo": null, "mensaje": "Imagen borrosa", "codigo": "BLUR"},
     {"caracteristica": "distancia_ojos_px", "minimo": 60.0, "maximo": null, "mensaje": "Rostro muy lejos de la cámara", "codigo": "FACE_FAR"},
     {"caracteristica": "giro_cabeza_abs_deg", "minimo": null, "maximo": 20.0, "mensaje": "Cabeza girada", "codigo": "HEAD_TURNED"},
     {"caracteristica": "pct_ojos_abiertos", "minimo": 80.0, "maximo": null, "mensaje": "Ojos cerrados demasiado tiempo", "codigo": "EYES_CLOSED"},

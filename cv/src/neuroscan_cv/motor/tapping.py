@@ -35,6 +35,9 @@ from neuroscan_cv.ocular.filters import interpolar_huecos, remuestrear, segmento
 
 # Propuesta de partida: % mínimo de cuadros del bloque con la mano detectada.
 PCT_MANO_MIN = 70.0
+# PROPUESTA sin calibrar: apertura mínima de un toque, en largos de palma (puntos 0-9).
+# Sin este piso, el temblor del detector en una mano quieta se contaba como toques.
+APERTURA_TOQUE_MIN = 0.2
 
 
 @dataclass(frozen=True)
@@ -84,11 +87,13 @@ def analizar_senal(
     frecuencia_max_hz: float = 8.0,
     prominencia_rel: float = 0.3,
     pct_validos_min: float = PCT_MANO_MIN,
+    apertura_min: float = APERTURA_TOQUE_MIN,
 ) -> ResultadoToques:
     """Detecta toques en una señal de apertura normalizada.
 
     ``prominencia_rel``: prominencia mínima de cada mínimo, como fracción del rango
     intercuartílico 5-95 % de la señal (propuesta, robusta a valores atípicos).
+    ``apertura_min``: prominencia mínima absoluta; se exige la mayor de las dos.
     ``frecuencia_max_hz``: separación mínima entre toques (1/f).
     """
     nan = float("nan")
@@ -111,7 +116,7 @@ def analizar_senal(
     relleno = np.where(ok, ag, np.nanmedian(ag))
     minimos = _minimos(
         relleno,
-        prominencia_min=prominencia_rel * rango,
+        prominencia_min=max(prominencia_rel * rango, apertura_min),
         distancia=max(int(fs / frecuencia_max_hz), 1),
     )
     minimos = minimos[ok[minimos]]

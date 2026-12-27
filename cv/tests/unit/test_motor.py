@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from neuroscan_cv.data import sintetico_motor
 from neuroscan_cv.landmarks.tabla import TablaPuntos
 from neuroscan_cv.motor import activity, tapping
 
@@ -210,3 +211,22 @@ def test_deteccion_falsa_breve_no_oculta_a_la_mano_que_toca():
     for mascara in (None, np.ones(300, bool)):
         r = tapping.analizar(manos, mascara=mascara)
         assert r.estado == "ok" and r.n_toques in (19, 20)
+
+
+@pytest.mark.parametrize("fps", [30.0, 60.0])
+def test_mano_quieta_con_temblor_no_cuenta_toques(fps):
+    """El umbral relativo solo convertía el temblor del detector en decenas de toques."""
+    for semilla in range(10):
+        c = sintetico_motor.generar_toques(semilla, fps=fps, quieta=True, ruido_px=1.0)
+        r = tapping.analizar(c.manos)
+        assert (r.estado, r.n_toques) == ("sin_toques", 0)
+        # el defecto original, para que se vea qué corrige el mínimo
+        assert tapping.analizar(c.manos, apertura_min=0.0).n_toques > 30
+
+
+def test_apertura_minima_separa_toques_pequenos():
+    t = np.arange(0, 10, 1 / 60)
+    onda = 0.5 - 0.5 * np.cos(2 * np.pi * 2.0 * t)
+    assert tapping.analizar_senal(t, 0.3 + 0.25 * onda).n_toques in (19, 20)
+    # límite aceptado: toques reales de menos de 0.2 largos de palma no se cuentan
+    assert tapping.analizar_senal(t, 0.3 + 0.15 * onda).estado == "sin_toques"

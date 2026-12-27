@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-ESQUEMA_VERSION = "0.2.0"
+ESQUEMA_VERSION = "0.3.0"
 
 Modulo = Literal["ocular", "motor", "orofacial"]
 
@@ -43,6 +43,17 @@ class Metrica(BaseModel):
     # Código estable (p. ej. "HAND_LOST", "POSE_LOST") cuando ``valor`` es None porque la
     # señal no alcanzó; la app lo traduce a texto. None si hay valor o no aplica.
     motivo_sin_valor: str | None = None
+    # Solo métricas de pose: fracción (0-1) de los cuadros usados en que se vio cada punto.
+    # La suma es el número medio de puntos; ``comparar`` la usa para saber si dos capturas
+    # tienen un encuadre parecido (decisión 0002).
+    cobertura_puntos: dict[str, float] | None = None
+
+    @field_validator("cobertura_puntos")
+    @classmethod
+    def _cobertura_entre_0_y_1(cls, v: dict[str, float] | None) -> dict[str, float] | None:
+        if v is not None and not all(0.0 <= f <= 1.0 for f in v.values()):
+            raise ValueError("cobertura_puntos debe tener fracciones entre 0 y 1")
+        return v
 
 
 class Calidad(BaseModel):
@@ -57,7 +68,8 @@ class Calidad(BaseModel):
     # La app traduce los códigos; ``motivos`` queda como texto de respaldo en español.
     codigos: list[str] = Field(default_factory=list)
     caracteristicas: dict[str, float] = Field(default_factory=dict)
-    metodo: Literal["reglas", "modelo"] = "reglas"
+    # "modelo" (decidía solo el modelo) queda para leer resultados anteriores a la 0.3.0
+    metodo: Literal["reglas", "reglas_y_modelo", "modelo"] = "reglas"
 
     @model_validator(mode="after")
     def _codigos_alineados(self) -> Calidad:

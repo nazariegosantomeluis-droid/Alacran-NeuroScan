@@ -452,6 +452,7 @@ def metricas_motoras(
                     unidad=unidad,
                     nota=nota_pose,
                     motivo_sin_valor="POSE_LOST" if perdida else None,
+                    cobertura_puntos=None if perdida else a.cobertura_puntos,
                 )
             )
     return out
@@ -501,23 +502,33 @@ def evaluar_calidad(
     por_cuadro: np.ndarray | None,
     modelo: ModeloCalidad | None,
 ) -> Calidad:
+    """Decide si la captura sirve. Con ``modelo``, debe pasar las reglas **y** el modelo.
+
+    Ninguno basta solo: el modelo suma todas las características y puede compensar un
+    defecto; las reglas ven cada una por separado y no notan varios defectos medianos.
+    """
     feats = resumen_captura(cara, fps_esperado, por_cuadro)
     base = rules.evaluar(feats)
     if modelo is None:
         return base
     x = np.array([feats.get(v, np.nan) for v in modelo.variables], dtype=float)
     p = float(modelo.probabilidad_valida(x[None, :])[0])
-    valida = p >= modelo.umbral
-    pares = (
-        [] if valida else (modelo.motivos_y_codigos(x) or [("Calidad insuficiente", "LOW_QUALITY")])
-    )
+    pasa_modelo = p >= modelo.umbral
+    motivos, codigos = base.motivos, base.codigos
+    if base.valida and not pasa_modelo:
+        # Los motivos de las reglas son más precisos; los del modelo solo se usan si las
+        # reglas pasaron. En ese caso la luz ya se revisó: culparla confundiría a la persona.
+        pares = [
+            (m, c) for m, c in modelo.motivos_y_codigos(x) if c not in ("LOW_LIGHT", "HIGH_LIGHT")
+        ] or [("Calidad insuficiente", "LOW_QUALITY")]
+        motivos, codigos = [m for m, _ in pares], [c for _, c in pares]
     return Calidad(
-        valida=valida,
+        valida=base.valida and pasa_modelo,
         probabilidad_valida=p,
-        motivos=[m for m, _ in pares],
-        codigos=[c for _, c in pares],
+        motivos=motivos,
+        codigos=codigos,
         caracteristicas=base.caracteristicas,
-        metodo="modelo",
+        metodo="reglas_y_modelo",
     )
 
 

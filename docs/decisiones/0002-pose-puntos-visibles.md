@@ -41,9 +41,10 @@ ocular.
 ## Consecuencias
 
 - **Riesgo aceptado:** si en una captura se ven las piernas y en la siguiente no, el índice no
-  es comparable entre ambas. Por eso la nota de `indice_actividad` y
-  `porcentaje_en_movimiento` dice cuántos puntos se vieron en promedio. `comparar()` todavía
-  no lo revisa solo: quien compare debe mirar esa nota.
+  es comparable entre ambas. Por eso cada una de esas métricas lleva
+  `cobertura_puntos` (fracción de cuadros en que se vio cada punto) y `comparar()` responde
+  "no comparable" si el encuadre cambió más del equivalente a 1 punto, o si no se conoce
+  (agregado el 2026-12-26; la tolerancia de 1 punto es una propuesta sin calibrar).
 - Front end y Hardware deben mantener el mismo encuadre entre capturas de un paciente.
 - Kotlin debe portar la opción 1 tal como está en `motor/activity.py`.
 - Si se pasa a la opción 2, sube la versión del paquete (`paquete_version`) y hay que actualizar

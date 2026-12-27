@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from scipy.ndimage import gaussian_filter, laplace
 
-from neuroscan_cv.data import sintetico, sintetico_calidad
+from neuroscan_cv.data import sintetico, sintetico_calidad, sintetico_capturas
 from neuroscan_cv.quality import augment, features, model, rules
 
 
@@ -132,7 +132,7 @@ REGLAS_ESPERADAS = [
     ("brillo_ojos", 40.0, None, "Poca luz", "LOW_LIGHT"),
     ("brillo_ojos", None, 235.0, "Demasiada luz o contraluz", "HIGH_LIGHT"),
     ("contraste_ojos", 8.0, None, "Poco contraste en los ojos", "LOW_CONTRAST"),
-    ("nitidez_ojos", 250.0, None, "Imagen borrosa", "BLUR"),
+    ("nitidez_ojos", 130.0, None, "Imagen borrosa", "BLUR"),
     ("distancia_ojos_px", 60.0, None, "Rostro muy lejos de la cámara", "FACE_FAR"),
     ("giro_cabeza_abs_deg", None, 20.0, "Cabeza girada", "HEAD_TURNED"),
     ("pct_ojos_abiertos", 80.0, None, "Ojos cerrados demasiado tiempo", "EYES_CLOSED"),
@@ -253,3 +253,118 @@ def test_modelo_sintetico_rechaza_rostro_ausente_aunque_haya_nitidez():
     assert m.probabilidad_valida(np.array([[x[v] for v in m.variables]]))[0] >= m.umbral
     x["pct_rostro"] = 50.0
     assert m.probabilidad_valida(np.array([[x[v] for v in m.variables]]))[0] < m.umbral
+
+
+@pytest.mark.parametrize(
+    ("defecto", "valor"),
+    [
+        ("pct_rostro", 50.0),
+        ("giro_cabeza_abs_deg", 35.0),
+        ("pct_ojos_abiertos", 60.0),
+        ("razon_fps", 0.5),
+        ("fraccion_perdidos", 0.35),  # con 0.2 y lo demás perfecto aún acepta (evaluacion.md)
+        ("temblor_camara", 0.05),
+        ("nitidez_ojos", 35.0),
+    ],
+)
+def test_modelo_incluido_no_deja_que_lo_bueno_tape_un_defecto(defecto, valor):
+    """Una suma lineal sin topes aceptaba una cabeza girada si la imagen era muy nítida."""
+    m = model.ModeloCalidad.cargar(
+        Path(__file__).resolve().parents[2] / "models" / "calidad_SINTETICO.json"
+    )
+    perfecta = {
+        "brillo_ojos": 190.0,
+        "contraste_ojos": 50.0,
+        "nitidez_ojos": 3300.0,
+        "pct_rostro": 100.0,
+        "distancia_ojos_px": 230.0,
+        "giro_cabeza_abs_deg": 0.0,
+        "pct_ojos_abiertos": 100.0,
+        "razon_fps": 1.0,
+        "fraccion_perdidos": 0.0,
+        "temblor_camara": 0.0,
+    }
+
+    def acepta(x):
+        return m.probabilidad_valida(np.array([[x[v] for v in m.variables]]))[0] >= m.umbral
+
+    assert acepta(perfecta)
+    assert not acepta(perfecta | {defecto: valor})
+
+
+def test_topes_se_guardan_y_un_modelo_viejo_sin_topes_carga(tmp_path):
+    variables = ["nitidez_ojos", "giro_cabeza_abs_deg", "brillo_ojos"]
+    X = np.array([[100.0, 1, 50], [200, 2, 60], [300, 3, 70], [400, 4, 80], [9, 99, 9]])
+    lo, hi = model.calcular_topes(X, np.array([1, 1, 1, 1, 0]), variables)
+    assert hi[0] == pytest.approx(175.0) and lo[1] == pytest.approx(3.25)  # la mala no cuenta
+    assert np.isinf([hi[1], lo[0], hi[2], lo[2]]).all()  # el brillo no lleva tope
+    m = model.ModeloCalidad(
+        variables, np.zeros(3), np.ones(3), np.array([1.0, -1, 0]), 0.0, 1.0, 0.0, 0.5
+    )
+    sin_topes = m.decision(np.array([[1000.0, 0.0, 0.0]]))[0]
+    m.limite_inf, m.limite_sup = lo, hi
+    assert m.decision(np.array([[1000.0, 0.0, 0.0]]))[0] == pytest.approx(175.0 - 3.25)
+    ruta = tmp_path / "m.json"
+    m.guardar(ruta)
+    assert "Infinity" not in ruta.read_text(encoding="utf-8")
+    m2 = model.ModeloCalidad.cargar(ruta)
+    np.testing.assert_array_equal(m2.limite_inf, lo)
+    np.testing.assert_array_equal(m2.limite_sup, hi)
+    d = json.loads(ruta.read_text(encoding="utf-8"))
+    del d["limite_inf"], d["limite_sup"]  # formato 0.1.0
+    ruta.write_text(json.dumps(d), encoding="utf-8")
+    viejo = model.ModeloCalidad.cargar(ruta)
+    assert viejo.decision(np.array([[1000.0, 0.0, 0.0]]))[0] == pytest.approx(sin_topes)
+
+
+def test_contraluz_en_un_recorte_es_igual_a_recortar_despues(rng):
+    img = _imagen(rng)
+    entero = augment.contraluz(img, 0.7)[40:120, 60:200]
+    np.testing.assert_array_equal(
+        augment.contraluz(img[40:120, 60:200], 0.7, (240, 320), (40, 60)), entero
+    )
+
+
+def test_cada_defecto_simulado_mueve_la_caracteristica_que_debe():
+    """Las características se miden en la imagen y los puntos, no se suponen."""
+    persona = sintetico_capturas.crear_persona(4)
+    buena = sintetico_capturas.simular_captura(persona, 0)
+    assert set(buena) == set(features.NOMBRES) and np.isfinite(list(buena.values())).all()
+    for defecto, (variable, factor) in {
+        "oscuro": ("brillo_ojos", 0.5),
+        "contraluz": ("nitidez_ojos", 0.5),
+        "desenfoque": ("nitidez_ojos", 0.5),
+        "movimiento": ("nitidez_ojos", 0.5),
+        "fuera_de_cuadro": ("pct_rostro", 0.85),
+        "lejos": ("distancia_ojos_px", 0.7),
+        "ojos_cerrados": ("pct_ojos_abiertos", 0.9),
+        "fps_bajo": ("razon_fps", 0.8),
+        "cabeza_girada": ("giro_cabeza_abs_deg", 2.0),
+        "cuadros_perdidos": ("fraccion_perdidos", 4.0),
+        "temblor": ("temblor_camara", 5.0),
+    }.items():
+        mala = sintetico_capturas.simular_captura(persona, 0, (defecto,))
+        razon = mala[variable] / max(buena[variable], 1e-3)
+        assert razon < factor if factor < 1 else razon > factor, (defecto, razon)
+
+
+def test_capturas_simuladas_reproducibles_y_sin_personas_repetidas():
+    a = sintetico_capturas.generar(2, 3, semilla=5, procesos=1)
+    b = sintetico_capturas.generar(2, 3, semilla=5, procesos=2)
+    assert a.equals(b)
+    otra = sintetico_capturas.generar(2, 3, semilla=6, procesos=1)
+    assert not set(a.persona) & set(otra.persona) and not set(a.piel_luma) & set(otra.piel_luma)
+    assert a.sintetico.all()
+
+
+def test_dibujo_tiene_una_nitidez_parecida_a_la_de_una_foto():
+    """Referencia: la foto pública de prueba da 1232 a 164 px entre ojos y 871 a 81 px."""
+    for d, foto in ((164.0, 1232.0), (81.0, 871.0)):
+        medidas = []
+        for i in range(8):
+            persona = sintetico_capturas.crear_persona(i)
+            g = features.gris(sintetico_capturas.dibujar(persona, d, (320, 192)))
+            y0, x0 = int(192 - 0.36 * d), int(320 - 0.65 * d)
+            zona = g[y0 : int(192 + 0.36 * d), x0 : int(320 + 0.65 * d)]
+            medidas.append(features.laplaciano(features.reducir_a_ancho(zona)).var())
+        assert 0.5 * foto < np.median(medidas) < 2 * foto

@@ -1,4 +1,4 @@
-# Especificación de métricas — Alacrán NeuroScan (propuesta v0.2.0)
+# Especificación de métricas — Alacrán NeuroScan (propuesta v0.3.0)
 
 Todo lo de este documento es una **propuesta**: cada umbral es un punto de partida que se
 recalibra con el avatar, el fantoma y los voluntarios. Las métricas sirven para
@@ -26,7 +26,7 @@ que la valida (en `cv/tests/`).
 | Puntos | Face Landmarker (478 puntos, 52 blendshapes, matriz 4×4) en modo VIDEO. | `face_landmarker.task` float16/1 | `tests/integration` |
 | Índices | Iris 468 y 473 (centro); esquinas 33-133 y 362-263; párpados 159/145 y 386/374. **Verificado con el modelo real**: 468 queda entre 33 y 133. Igual, cada iris se asigna al ojo más cercano. | | `test_geometry.py::test_asignacion_de_iris_no_depende_del_indice` |
 | Posición relativa | Proyección del centro del iris sobre el eje esquina-esquina, dividida entre el ancho del ojo. Promedio de ambos ojos. | | `test_geometry.py::test_horizontal_valor_exacto` |
-| Parpadeo | Apertura (distancia entre párpados / ancho del ojo) < 0.5 × mediana de la captura; se excluyen ±2 cuadros. | `fraccion=0.5`, `margen=2` | `test_parpadeos` |
+| Parpadeo | Apertura (distancia entre párpados / ancho del ojo) < 0.5 × mediana de la captura **o** < 0.12 (mínimo absoluto, propuesto sin calibrar); se excluyen ±2 cuadros. | `fraccion=0.5`, `APERTURA_OJO_MIN=0.12`, `margen=2` | `test_parpadeos`, `test_ojos_cerrados_toda_la_captura_cuentan_como_cerrados` |
 | Cabeza | Guiñada y cabeceo de la matriz (columnas normalizadas, Z-Y-X). Regresión `señal ~ a + b·guiñada + c·cabeceo` en los primeros 5 s de fijación; si la cabeza casi no se movió (DE < 0.5°), ese coeficiente es 0. | `compensacion_s=5` | `test_compensacion_quita_el_giro_de_cabeza` |
 | Huecos | Interpolación lineal de huecos ≤ 100 ms; los más largos quedan como NaN. | `max_hueco_s=0.1` | `test_interpola_solo_huecos_cortos` |
 | Remuestreo | Frecuencia fija = fps mediano redondeado; un hueco no se rellena. | | `test_remuestreo_lineal_exacto_y_nan` |
@@ -111,13 +111,13 @@ Pruebas: `test_dispersion_ocho_direcciones_cerca_de_1`, `test_ida_y_vuelta_axial
 
 ## 6. Motor
 
-Cambios de la versión 0.2: visibilidad de puntos, suavizado antes
+Cambios desde la versión 0.2: visibilidad de puntos, suavizado antes
 de derivar, bloque `toques` del estímulo y estados explícitos. Los valores de umbral son
 **propuestas** a calibrar con voluntarios.
 
 | Métrica | Definición | Prueba |
 |---|---|---|
-| `toques_numero`, `toques_frecuencia`, `toques_intervalo_medio`, `toques_cv_intervalo` | Señal = distancia pulgar (4)-índice (8) / muñeca (0)-base del medio (9). Toque = mínimo local (`motor/picos.py`, equivalente a `find_peaks`) con prominencia ≥ 0.3 × rango 5-95 % y separación ≥ 1/8 s. Se usa la mano con más variación entre las vistas en ≥ 70 % de los cuadros. | `test_cuenta_toques_y_frecuencia` |
+| `toques_numero`, `toques_frecuencia`, `toques_intervalo_medio`, `toques_cv_intervalo` | Señal = distancia pulgar (4)-índice (8) / muñeca (0)-base del medio (9). Toque = mínimo local (`motor/picos.py`, equivalente a `find_peaks`) con prominencia ≥ 0.3 × rango 5-95 % **y** ≥ 0.2 largos de palma (propuesta sin calibrar), y separación ≥ 1/8 s. Se usa la mano con más variación entre las vistas en ≥ 70 % de los cuadros. | `test_cuenta_toques_y_frecuencia`, `test_mano_quieta_con_temblor_no_cuenta_toques` |
 | `toques_decremento_amplitud` | Recta por mínimos cuadrados de la amplitud de cada ciclo; cambio relativo del primer al último toque. | `test_decremento_de_amplitud` (−50 %) |
 | `indice_actividad` | Mediana en el tiempo de la mediana, entre los puntos **visibles**, de la velocidad / ancho de hombros (11-12). Puntos: nariz, codos, muñecas, rodillas, tobillos. | `test_actividad_*` |
 | `porcentaje_en_movimiento` | % de cuadros con velocidad > 0.5 anchos de hombro/s (umbral propuesto). | `test_actividad_*` |
@@ -129,7 +129,7 @@ analiza toda la captura y la nota de la métrica lo avisa. Estados:
 | Estado | Significa | Valor de `toques_numero` |
 |---|---|---|
 | `ok` | Se detectaron toques | el conteo |
-| `sin_toques` | La mano se vio bien y no hubo toques | `0` (resultado real) |
+| `sin_toques` | La mano se vio bien y no hubo toques de al menos 0.2 largos de palma | `0` (resultado real) |
 | `mano_perdida` | Mano detectada en < 70 % de los cuadros del bloque, o < 1 s útil | `null`, con `motivo_sin_valor = "HAND_LOST"` |
 
 **Actividad: filtros.** (1) Solo cuentan los puntos con `visibilidad ≥ 0.5` (MediaPipe
@@ -172,9 +172,11 @@ pública de ejemplo de MediaPipe (60-320 px entre ojos, tres niveles de ruido, l
 | Nitidez mínima de una imagen nítida | 245 | 657 |
 | Nitidez máxima con desenfoque ≥ 2 % de la distancia entre ojos | 415 | 225 |
 
-El umbral pasa de 15 a 250; el anterior no detectaba desenfoque con ruido de sensor medio. **No está
-validado con capturas reales.** Límites: con la mitad de luz una imagen nítida puede bajar de 250
-(la foto llegó a 165) y un desenfoque de 1 % o menos puede pasar. Los valores de nitidez anteriores
+El umbral pasó de 15 a 250 y el 2026-12-27 a **130**, porque 250 rechazaba más de la mitad de las
+capturas simuladas buenas de personas de piel oscura (`evaluacion.md`). **No está validado con
+capturas reales.** Límites: la nitidez baja con poca luz (con la mitad de luz la foto llegó a 165) y
+un desenfoque de 1 % o menos puede pasar, igual que uno mayor si hay mucho ruido de sensor (hasta 225
+en la tabla). Los valores de nitidez anteriores
 y nuevos no son comparables; la caché por cuadro usa otro nombre para no mezclarlos.
 
 Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los valores viven en
@@ -185,7 +187,7 @@ Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los 
 | % rostro | ≥ 90 | Rostro fuera de cuadro o no detectado | `FACE_LOST` |
 | brillo ojos (0-255) | 40-235 | Poca luz / Demasiada luz o contraluz | `LOW_LIGHT` / `HIGH_LIGHT` |
 | contraste ojos | ≥ 8 | Poco contraste en los ojos | `LOW_CONTRAST` |
-| nitidez ojos (recorte a 64 px de ancho) | ≥ 250 (provisional) | Imagen borrosa | `BLUR` |
+| nitidez ojos (recorte a 64 px de ancho) | ≥ 130 (provisional) | Imagen borrosa | `BLUR` |
 | distancia entre ojos | ≥ 60 px | Rostro muy lejos de la cámara | `FACE_FAR` |
 | giro de cabeza | ≤ 20° | Cabeza girada | `HEAD_TURNED` |
 | % ojos abiertos | ≥ 80 | Ojos cerrados demasiado tiempo | `EYES_CLOSED` |
@@ -201,7 +203,14 @@ Modelo aprendido: regresión logística estandarizada, validación cruzada por p
 (`GroupKFold`), calibración de Platt sobre predicciones fuera de pliegue, umbral = el
 menor que rechaza ≥ 90 % de las malas (meta: ≤ 10 % de buenas rechazadas). LightGBM
 (3 niveles, 100 árboles) solo para comparar: si la logística queda a menos de 2 puntos de
-AUC, se queda la logística porque se porta a Kotlin con un JSON. Pruebas: `test_quality.py`.
+AUC, se queda la logística porque se porta a Kotlin con un JSON. Antes de estandarizar, cada
+variable se recorta (`limite_inf`, `limite_sup`) en el valor que supera el 75 % de las capturas
+buenas: pasar de "suficiente" no compensa otro defecto. El brillo no lleva tope porque es malo por
+poco y por mucho.
+
+**Reglas y modelo.** Si se da un modelo, la captura es válida solo si pasa las reglas **y** el modelo
+(`metodo = "reglas_y_modelo"`). Los motivos son los de las reglas; los del modelo se usan solo si las
+reglas pasaron, sin culpar a la luz, que las reglas ya revisaron. Sin modelo deciden las reglas. Pruebas: `test_quality.py`; resultados y límites en `evaluacion.md`.
 
 ## 9. Incertidumbre y cambio en el tiempo
 
@@ -209,7 +218,14 @@ AUC, se queda la logística porque se porta a Kotlin con un JSON. Pruebas: `test
 - CCI: (2,1) acuerdo absoluto por defecto (guía); (3,1) y (1,1) disponibles. Verificado
   con los datos de Shrout y Fleiss 1979: 0.17 / 0.29 / 0.71.
 - `SEM = DE·√(1−CCI)`; `CMD95 = 1.96·√2·SEM` (Weir 2005). Se guardan en `models/cmd.json`.
-- `comparar(a, b, cmd)`: "no comparable" si alguna captura no es válida, falta el valor o
+- **Encuadre (solo actividad).** `Metrica.cobertura_puntos` guarda, por punto, la fracción de los
+  cuadros usados en que se vio; la suma es el número medio de puntos. La diferencia entre dos
+  capturas es `Σ |fracción_A − fracción_B|`. Si pasa de 1.0 (el equivalente a un punto, propuesta
+  sin calibrar) el motivo es "encuadre distinto"; si alguna no trae el dato (esquema anterior a
+  0.3.0), "encuadre desconocido". Se compara punto por punto porque ver brazos o ver piernas puede
+  dar el mismo total. Pruebas: `test_actividad_no_se_compara_si_cambia_el_encuadre`,
+  `test_mismo_movimiento_con_otro_encuadre_no_es_comparable`.
+- `comparar(a, b, cmd)`: "no comparable" si alguna captura no es válida, falta el valor, cambia el encuadre o
   cambian las unidades; "sin cambio detectable" si `|b−a| < CMD`; si no, "aumentó" o
   "disminuyó" con la magnitud. Pruebas: `test_stats.py`, `test_dos_capturas_identicas_con_ruido_sin_cambio`.
 

@@ -82,3 +82,54 @@ def test_comparar_tres_casos():
     assert (
         compare.comparar(_res(True, 0.5), _res(True, 0.9, "°"), cmd)[0].veredicto == "no comparable"
     )
+
+
+ARRIBA = {"nariz": 1.0, "codo_izq": 1.0, "codo_der": 1.0, "muneca_izq": 1.0, "muneca_der": 1.0}
+PIERNAS = {"rodilla_izq": 1.0, "rodilla_der": 1.0, "tobillo_izq": 1.0, "tobillo_der": 1.0}
+
+
+def _res_actividad(cobertura, valor=0.5, nombre="indice_actividad"):
+    m = Metrica(nombre=nombre, modulo="motor", valor=valor, unidad="u", cobertura_puntos=cobertura)
+    r = _res(True, 0.5)
+    return r.model_copy(update={"metricas": [m]})
+
+
+@pytest.mark.parametrize("nombre", sorted(compare.METRICAS_CON_ENCUADRE))
+def test_actividad_no_se_compara_si_cambia_el_encuadre(nombre):
+    def veredicto(a, b):
+        c = compare.comparar(
+            _res_actividad(a, 0.5, nombre), _res_actividad(b, 0.9, nombre), {nombre: 0.2}
+        )[0]
+        return c.veredicto, c.motivo
+
+    assert veredicto(ARRIBA, ARRIBA) == ("aumentó", "")
+    assert veredicto(ARRIBA, ARRIBA | PIERNAS) == ("no comparable", "encuadre distinto")
+    # mismo número de puntos (5) pero no los mismos: contar no bastaría
+    piernas_y_nariz = PIERNAS | {"nariz": 1.0}
+    assert veredicto(ARRIBA, piernas_y_nariz) == ("no comparable", "encuadre distinto")
+    # un resultado sin cobertura (esquema anterior) no se da por bueno
+    for a, b in ((None, ARRIBA), (ARRIBA, None), (None, None)):
+        assert veredicto(a, b) == ("no comparable", "encuadre desconocido")
+
+
+def test_encuadre_tolera_hasta_un_punto_y_parpadeos_breves():
+    un_punto = ARRIBA | {"muneca_der": 0.0}
+    parpadeo = {k: 0.9 for k in ARRIBA}
+    brazo = ARRIBA | {"muneca_der": 0.0, "codo_der": 0.0}
+    assert compare.diferencia_encuadre(ARRIBA, un_punto) == pytest.approx(1.0)
+    cmd = {"indice_actividad": 0.2}
+    for b in (un_punto, parpadeo):
+        c = compare.comparar(_res_actividad(ARRIBA), _res_actividad(b), cmd)[0]
+        assert c.veredicto == "sin cambio detectable"
+    c = compare.comparar(_res_actividad(ARRIBA), _res_actividad(brazo), cmd)[0]
+    assert c.veredicto == "no comparable"
+
+
+def test_el_encuadre_no_afecta_a_las_demas_metricas():
+    c = compare.comparar(_res(True, 0.5), _res(True, 0.9), {"tasa_intrusiones": 0.2})[0]
+    assert c.veredicto == "aumentó"
+
+
+def test_cobertura_fuera_de_rango_se_rechaza():
+    with pytest.raises(ValueError, match="cobertura_puntos"):
+        _res_actividad({"nariz": 1.2})

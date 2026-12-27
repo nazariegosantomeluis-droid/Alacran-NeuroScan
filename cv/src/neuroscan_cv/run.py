@@ -129,7 +129,11 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--captura-id", default=None)
     p.add_argument("--manos", action="store_true", help="Correr Hand Landmarker (toques)")
     p.add_argument("--cuerpo", action="store_true", help="Correr Pose Landmarker (actividad)")
-    p.add_argument("--modelo-calidad", default=None, help="JSON del modelo de calidad")
+    p.add_argument(
+        "--modelo-calidad",
+        default=None,
+        help="JSON del modelo de calidad; la captura debe pasar las reglas y también el modelo",
+    )
     p.add_argument("--espejo", action="store_true", help="La imagen viene espejada")
     return p
 

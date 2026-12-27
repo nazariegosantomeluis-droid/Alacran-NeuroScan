@@ -73,6 +73,19 @@ def test_parpadeos():
     assert m[18:25].all() and not m[:17].any() and not m[26:].any()
 
 
+def test_ojos_cerrados_toda_la_captura_cuentan_como_cerrados():
+    ruido = np.random.default_rng(0).normal(0, 0.005, 300)
+    assert geometry.parpadeos(0.04 + ruido, margen=0).all()
+    # cerrados el 70 % del tiempo: el 30 % abierto se conserva
+    ap = np.where(np.arange(300) < 210, 0.04, 0.3) + ruido
+    np.testing.assert_array_equal(geometry.parpadeos(ap, margen=0), np.arange(300) < 210)
+    assert geometry.parpadeos(np.full(5, np.nan), margen=0).all()
+
+
+def test_ojos_pequenos_no_se_toman_por_cerrados():
+    assert not geometry.parpadeos(np.full(50, 0.15), margen=0).any()
+
+
 def test_pose_cabeza_recupera_guinada_con_escala():
     g = np.radians(np.array([-20.0, 0.0, 12.0]))
     m = np.tile(np.eye(4), (3, 1, 1))
