@@ -68,7 +68,8 @@ class Calidad(BaseModel):
     # La app traduce los códigos; ``motivos`` queda como texto de respaldo en español.
     codigos: list[str] = Field(default_factory=list)
     caracteristicas: dict[str, float] = Field(default_factory=dict)
-    metodo: Literal["reglas", "modelo"] = "reglas"
+    # "modelo" (decidía solo el modelo) queda para leer resultados anteriores a la 0.3.0
+    metodo: Literal["reglas", "reglas_y_modelo", "modelo"] = "reglas"
 
     @model_validator(mode="after")
     def _codigos_alineados(self) -> Calidad:

@@ -154,7 +154,7 @@ Límites que quedan:
   que refleja el rostro. Con 130 son 9 %, 0 % y 0 %. **A cambio** las reglas dejan pasar parte del
   contraluz (detectan 78 % y 67 % según la semilla; antes 100 %) y del desenfoque por movimiento
   (89 % y 75 %).
-- **El modelo solo no basta.** Con todo lo demás perfecto acepta hasta 28 % de cuadros perdidos, 27°
+- **El modelo solo no basta, por eso se exige junto con las reglas.** Con todo lo demás perfecto acepta hasta 28 % de cuadros perdidos, 27°
   de giro o un rostro a cualquier distancia, y no detecta por sí mismo la falta o el exceso de luz
   si la imagen es nítida. Las reglas sí cubren esos casos.
 - **Reflejo en los lentes: nadie lo detecta** (modelo 0 %, reglas 0 %). Ninguna de las diez

@@ -64,6 +64,8 @@ Python es la referencia; estos cambios de comportamiento todavía **no** están 
   Las 11 reglas se leen de `cv/models/calidad_reglas.json` (`minimo`/`maximo` nulos = sin límite); la copia
   para pruebas está en `src/test/resources/paridad/` y la escribe `scripts/exportar_paridad_kotlin.py`.
   Kotlin debe evaluarlas en el orden del archivo, porque fija el orden de `motivos` y `codigos`.
+- Con modelo, la captura es válida solo si pasa las reglas **y** el modelo; los motivos del modelo se usan solo
+  si las reglas pasaron (`evaluar_calidad` en `pipeline.py`). `ModeloCalidad.esValida` por sí solo no alcanza.
 - Detector de picos propio (`motor/picos.py`): mismas reglas que `find_peaks` (meseta al punto medio,
   separación por altura, prominencia). Es lo que usa el conteo de toques.
 - Actividad: puntos con visibilidad ≥ 0.5, suavizado Savitzky-Golay (ventana 0.2 s) y mínimo de 3 puntos.

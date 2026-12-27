@@ -38,7 +38,7 @@ python -m neuroscan_cv.run captura.mp4 --tiempos tiempos.csv --estimulo estimulo
 # Modo pasivo (sin estímulo): métricas en fracciones del ancho del ojo
 python -m neuroscan_cv.run captura.mp4 --cuerpo
 
-# Con el modelo de calidad en lugar de las reglas (el incluido es SINTÉTICO: solo para pruebas)
+# Con el modelo de calidad además de las reglas (el incluido es SINTÉTICO: solo para pruebas)
 python -m neuroscan_cv.run captura.mp4 --modelo-calidad models/calidad_SINTETICO.json
 
 # Evaluación reproducible (escribe runs/<fecha>-<dataset>/)
@@ -58,8 +58,9 @@ python -m neuroscan_cv.export calidad-sintetico
 - Si solo falta la mano o el cuerpo, esa métrica sale con `valor: null` y
   `motivo_sin_valor` (`HAND_LOST` o `POSE_LOST`): no es lo mismo que 0 toques.
 - Los umbrales están en `models/calidad_reglas.json` y son propuestas sin calibrar.
-- Con `--modelo-calidad` decide el modelo y no las reglas; el sintético puede aceptar una
-  captura lejana, oscura o con cuadros perdidos si lo demás es bueno (ver `../docs/evaluacion.md`).
+- Sin `--modelo-calidad` deciden solo las reglas. Con él, la captura debe pasar las reglas **y** el
+  modelo (`calidad.metodo = "reglas_y_modelo"`). El incluido es sintético; ver
+  `../docs/evaluacion.md`.
 
 ## Pruebas
 

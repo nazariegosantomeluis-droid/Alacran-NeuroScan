@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -7,6 +8,7 @@ import pytest
 from neuroscan_cv.data import sintetico
 from neuroscan_cv.landmarks.tabla import TablaPuntos
 from neuroscan_cv.pipeline import Config, metricas_motoras, procesar
+from neuroscan_cv.quality.model import ModeloCalidad
 from neuroscan_cv.schema import Calidad, Resultado
 from neuroscan_cv.stats.compare import comparar
 
@@ -254,6 +256,61 @@ def test_la_misma_captura_con_buena_luz_si_tiene_metricas():
     r = procesar("t", cara, est, por_cuadro=claro, cfg=CFG)
     assert r.calidad.valida and r.calidad.codigos == []
     assert len(r.metricas) > 0
+
+
+MODELO_INCLUIDO = Path(__file__).resolve().parents[2] / "models" / "calidad_SINTETICO.json"
+
+
+def _calidad(modelo, fila=(120.0, 35.0, 1500.0), fps_esperado=60.0):
+    """Protocolo a 60 fps con ``fila`` = (brillo, contraste, nitidez) en todos los cuadros."""
+    clip, est = sintetico.protocolo_guiado("swj", amplitud_deg=4)
+    cara = sintetico.a_tabla_cara(clip)
+    return procesar(
+        "t",
+        cara,
+        est,
+        por_cuadro=np.tile(list(fila), (cara.n, 1)),
+        fps_esperado=fps_esperado,
+        modelo_calidad=modelo,
+        cfg=CFG,
+    )
+
+
+def test_con_modelo_se_exigen_las_reglas_y_el_modelo():
+    m = ModeloCalidad.cargar(MODELO_INCLUIDO)
+    buena = _calidad(m)
+    assert buena.calidad.valida and buena.metricas and buena.calidad.codigos == []
+    assert buena.calidad.metodo == "reglas_y_modelo"
+    assert buena.calidad.probabilidad_valida >= m.umbral
+
+    # el modelo la acepta (compensa la poca luz con todo lo demás), las reglas no
+    oscura = _calidad(m, (35.0, 35.0, 1500.0))
+    assert oscura.calidad.probabilidad_valida >= m.umbral
+    assert not oscura.calidad.valida and oscura.metricas == []
+    assert oscura.calidad.codigos == ["LOW_LIGHT"]
+
+    # las reglas la aceptan, el modelo no
+    m.umbral = 1.1
+    dudosa = _calidad(m)
+    assert _calidad(None).calidad.valida
+    assert not dudosa.calidad.valida and dudosa.metricas == []
+    assert dudosa.calidad.codigos and len(dudosa.calidad.codigos) == len(dudosa.calidad.motivos)
+
+
+def test_motivos_del_modelo_no_culpan_a_la_luz_que_las_reglas_aprobaron():
+    m = ModeloCalidad.cargar(MODELO_INCLUIDO)
+    m.umbral = 1.1  # el modelo rechaza siempre
+    m.coef = np.where(np.array(m.variables) == "brillo_ojos", -1.0, 0.0)
+    c = _calidad(m, (200.0, 35.0, 1500.0)).calidad
+    assert [k for _, k in m.motivos_y_codigos(np.array([200.0] + [np.nan] * 9))] == ["HIGH_LIGHT"]
+    assert c.codigos == ["LOW_QUALITY"] and c.motivos == ["Calidad insuficiente"]
+
+
+def test_sin_modelo_deciden_solo_las_reglas():
+    c = _calidad(None).calidad
+    assert c.valida and c.metodo == "reglas" and c.probabilidad_valida is None
+    # un JSON anterior, donde decidía solo el modelo, se sigue leyendo
+    assert Calidad(valida=True, metodo="modelo").metodo == "modelo"
 
 
 def test_el_esquema_rechaza_resultado_invalido_con_metricas():

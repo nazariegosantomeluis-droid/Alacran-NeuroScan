@@ -175,7 +175,8 @@ pública de ejemplo de MediaPipe (60-320 px entre ojos, tres niveles de ruido, l
 El umbral pasó de 15 a 250 y el 2026-12-27 a **130**, porque 250 rechazaba más de la mitad de las
 capturas simuladas buenas de personas de piel oscura (`evaluacion.md`). **No está validado con
 capturas reales.** Límites: la nitidez baja con poca luz (con la mitad de luz la foto llegó a 165) y
-un desenfoque de 1 % o menos puede pasar. Los valores de nitidez anteriores
+un desenfoque de 1 % o menos puede pasar, igual que uno mayor si hay mucho ruido de sensor (hasta 225
+en la tabla). Los valores de nitidez anteriores
 y nuevos no son comparables; la caché por cuadro usa otro nombre para no mezclarlos.
 
 Reglas de línea base (propuestas; la de 90 % de rostro viene de la guía). Los valores viven en
@@ -205,7 +206,11 @@ menor que rechaza ≥ 90 % de las malas (meta: ≤ 10 % de buenas rechazadas). L
 AUC, se queda la logística porque se porta a Kotlin con un JSON. Antes de estandarizar, cada
 variable se recorta (`limite_inf`, `limite_sup`) en el valor que supera el 75 % de las capturas
 buenas: pasar de "suficiente" no compensa otro defecto. El brillo no lleva tope porque es malo por
-poco y por mucho. Pruebas: `test_quality.py`; resultados y límites en `evaluacion.md`.
+poco y por mucho.
+
+**Reglas y modelo.** Si se da un modelo, la captura es válida solo si pasa las reglas **y** el modelo
+(`metodo = "reglas_y_modelo"`). Los motivos son los de las reglas; los del modelo se usan solo si las
+reglas pasaron, sin culpar a la luz, que las reglas ya revisaron. Sin modelo deciden las reglas. Pruebas: `test_quality.py`; resultados y límites en `evaluacion.md`.
 
 ## 9. Incertidumbre y cambio en el tiempo
 
